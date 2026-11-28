@@ -1,10 +1,10 @@
 import type { LibraryItem } from "@excalidraw/excalidraw/types";
 import { useCallback, useEffect, useRef } from "react";
+import { onLibraryItemsInstalled } from "../../services/library-events.ts";
 import {
 	getUserLibrary,
-	onLibraryItemsInstalled,
 	setUserLibrary,
-} from "../../services/libraries.ts";
+} from "../../services/library-storage.ts";
 import { useCanvasStore } from "../../stores/canvas.ts";
 
 type UseLibraryPersistenceReturn = {

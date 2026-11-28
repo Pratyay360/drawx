@@ -2,7 +2,6 @@ name: Tauri v2 Release Process
 on:
   workflow_dispatch:
 
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

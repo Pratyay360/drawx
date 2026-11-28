@@ -4,7 +4,7 @@ import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { Library } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { onLibraryBrowseRequested } from "../services/libraries";
+import { onLibraryBrowseRequested } from "../services/library-events.ts";
 import { LibraryBrowser } from "./library-browser";
 
 export function LibraryBrowserModal() {

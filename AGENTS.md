@@ -3,7 +3,7 @@
 1. Follow this like some kind of religious text these are the rules you have to follow.
 2. you should never do anything that is not asked for
 3. you should never do sloppy edits or make assumptions
-4. you should always never try to be smarter than the dev
+4. you should never try to be smarter than the dev.
 5. Never use any commands related to version control like git, jj, hg
 6. Be submissive,
 7. Don't need to trick with linter.

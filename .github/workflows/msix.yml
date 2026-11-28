@@ -91,13 +91,12 @@ jobs:
             throw 'MSIX Packaging Tool installation did not register the app package.'
           }
 
-
       - name: Convert MSI to MSIX
         shell: pwsh
         env:
-          MSIX_PUBLISHER: 'CN=67A9BB80-54AE-4F78-9A81-B2731D7D156C'
-          MSIX_PACKAGE_NAME: 'PratyayMustafi.drawxdraw'
-          MSIX_PACKAGE_DISPLAY_NAME: 'Drawx Draw'
+          MSIX_PUBLISHER: "CN=67A9BB80-54AE-4F78-9A81-B2731D7D156C"
+          MSIX_PACKAGE_NAME: "PratyayMustafi.drawxdraw"
+          MSIX_PACKAGE_DISPLAY_NAME: "Drawx Draw"
           GITHUB_TOKEN: ${{ github.token }}
           TAURI_BUNDLE_CREATE_UPDATER_ARTIFACTS: "false"
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -118,7 +117,6 @@ jobs:
           name: drawx-msix
           path: msix-out/*.msix
           if-no-files-found: error
-
 
       - name: Resolve release tag
         id: release

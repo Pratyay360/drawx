@@ -6,13 +6,11 @@ import App from "./App.tsx";
 import "@excalidraw/excalidraw/index.css";
 import "./App.css";
 import { Theme } from "@astryxdesign/core";
-import Clarity from "@microsoft/clarity";
 import { useTheme } from "./hooks/use-theme.ts";
 import { initSentry, Sentry } from "./lib/sentry.ts";
 import { themeRegistry } from "./themes/index.ts";
 
 initSentry();
-Clarity.init("z2d9zxxrbq");
 
 function ThemedApp() {
 	const { themeName, modePreference } = useTheme();
@@ -26,7 +24,13 @@ function ThemedApp() {
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Root element #root not found");
-ReactDOM.createRoot(rootElement).render(
+const root = ReactDOM.createRoot(rootElement, {
+	// Errors caught by Sentry.ErrorBoundary are reported by the boundary itself,
+	// so only the hooks it cannot see need handlers.
+	onUncaughtError: Sentry.reactErrorHandler(),
+	onRecoverableError: Sentry.reactErrorHandler(),
+});
+root.render(
 	<React.StrictMode>
 		<Sentry.ErrorBoundary fallback={<p>Something went wrong.</p>}>
 			<ThemedApp />

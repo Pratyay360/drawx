@@ -22,7 +22,7 @@ import {
 	Search,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import type { SavedLibrary } from "../services/libraries.ts";
+import type { SavedLibrary } from "../services/library-types.ts";
 
 interface LibraryItemBrowserProps {
 	library: SavedLibrary;

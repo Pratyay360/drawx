@@ -1,64 +1,39 @@
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
 import { Center } from "@astryxdesign/core/Center";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Section } from "@astryxdesign/core/Section";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHeader,
-	TableHeaderCell,
-	TableRow,
-} from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import {
-	BookmarkCheck,
-	BookmarkPlus,
-	BookmarkX,
-	Eye,
-	Library,
-	Loader2,
-	RefreshCw,
-	Search,
-} from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
-	type ExcalidrawLibrary,
 	fetchLibraries,
 	fetchLibraryContent,
-	getLibraryAssetUrl,
-	getSavedLibraries,
-	installLibraryItems,
-	libraryItemCount,
-	onLibraryConfigUpdated,
-	removeLibraryFromConfig,
-	type SavedLibrary,
-	saveLibraryContent,
-	saveLibraryToConfig,
 	searchLibraries,
 	toLibraryItems,
-} from "../services/libraries.ts";
+} from "../services/library-catalog.ts";
+import { onLibraryConfigUpdated } from "../services/library-events.ts";
+import {
+	getSavedLibraries,
+	installLibraryItems,
+	removeLibraryFromConfig,
+	saveLibraryContent,
+	saveLibraryToConfig,
+} from "../services/library-storage.ts";
+import type {
+	ExcalidrawLibrary,
+	SavedLibrary,
+} from "../services/library-types.ts";
+import { LibraryCatalogTable } from "./library-browser/library-catalog-table.tsx";
+import { SavedLibraryCard } from "./library-browser/saved-library-card.tsx";
 import { LibraryItemBrowser } from "./library-item-browser.tsx";
 
 interface LibraryBrowserProps {
 	onLibrarySelect?: (library: ExcalidrawLibrary) => void;
 	initialBrowseId?: string | null;
 	source?: "sidebar" | "canvas";
-}
-
-function formatFetchedAt(fetchedAt: string | null): string {
-	if (!fetchedAt) return "Content not downloaded";
-	const date = new Date(fetchedAt);
-	if (Number.isNaN(date.getTime())) return "Content not downloaded";
-	return `Updated ${date.toLocaleDateString(undefined, {
-		month: "short",
-		day: "numeric",
-	})}`;
 }
 
 export function LibraryBrowser({
@@ -252,76 +227,17 @@ export function LibraryBrowser({
 						<Text type="supporting">({savedLibraries.length})</Text>
 					</HStack>
 					<Grid columns={{ minWidth: 260, max: 3 }} gap={3}>
-						{savedLibraries.map((saved) => {
-							const refreshing = refreshingId === saved.id;
-							const removing = removingId === saved.id;
-							return (
-								<Card key={saved.id} padding={3}>
-									<VStack gap={2}>
-										<HStack gap={3} align="center">
-											{saved.preview ? (
-												<img
-													src={getLibraryAssetUrl(saved.preview)}
-													alt={`${saved.name} preview`}
-													className="h-10 w-20 shrink-0 rounded object-cover"
-												/>
-											) : (
-												<Card
-													variant="muted"
-													width={80}
-													height={40}
-													padding={1}
-												>
-													<Center>
-														<Icon icon={Library} size="sm" />
-													</Center>
-												</Card>
-											)}
-											<VStack gap={0} width="100%">
-												<Text weight="medium" maxLines={1}>
-													{saved.name}
-												</Text>
-												<Text type="supporting">
-													{libraryItemCount(saved)} items ·{" "}
-													{formatFetchedAt(saved.fetched_at)}
-												</Text>
-											</VStack>
-										</HStack>
-										<HStack gap={1}>
-											<Button
-												label="Refresh"
-												variant="ghost"
-												size="sm"
-												icon={<Icon icon={RefreshCw} size="sm" />}
-												isLoading={refreshing}
-												isDisabled={removing}
-												onClick={() => handleRefreshLibrary(saved)}
-												tooltip="Download latest content"
-											/>
-											<Button
-												label="Browse"
-												variant="ghost"
-												size="sm"
-												icon={<Icon icon={Eye} size="sm" />}
-												isDisabled={refreshing || removing}
-												onClick={() => setBrowsingId(saved.id)}
-												tooltip={`Browse items in ${saved.name}`}
-											/>
-											<Button
-												label="Remove"
-												variant="ghost"
-												size="sm"
-												icon={<Icon icon={BookmarkX} size="sm" />}
-												isLoading={removing}
-												isDisabled={refreshing}
-												onClick={() => handleRemoveLibrary(saved)}
-												tooltip="Remove bookmark (items stay in your library panel)"
-											/>
-										</HStack>
-									</VStack>
-								</Card>
-							);
-						})}
+						{savedLibraries.map((saved) => (
+							<SavedLibraryCard
+								key={saved.id}
+								library={saved}
+								isRefreshing={refreshingId === saved.id}
+								isRemoving={removingId === saved.id}
+								onRefresh={() => handleRefreshLibrary(saved)}
+								onBrowse={() => setBrowsingId(saved.id)}
+								onRemove={() => handleRemoveLibrary(saved)}
+							/>
+						))}
 					</Grid>
 				</Section>
 			)}
@@ -338,79 +254,13 @@ export function LibraryBrowser({
 					hasClear
 					width={320}
 				/>
-				<Table density="compact" hasHover dividers="rows">
-					<TableHeader>
-						<TableRow isHeaderRow>
-							<TableHeaderCell>Preview</TableHeaderCell>
-							<TableHeaderCell>Name</TableHeaderCell>
-							<TableHeaderCell>Description</TableHeaderCell>
-							<TableHeaderCell>Author</TableHeaderCell>
-							<TableHeaderCell>Status</TableHeaderCell>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{filteredLibraries.map((library, index) => {
-							const saved = savedLibraries.find((lib) => lib.id === library.id);
-							const saving = savingId === library.id;
-							return (
-								<TableRow
-									key={library.id ?? `${library.source}-${index}`}
-									onClick={() => onLibrarySelect?.(library)}
-								>
-									<TableCell>
-										{library.preview && (
-											<img
-												src={getLibraryAssetUrl(library.preview)}
-												alt={`${library.name} preview`}
-												className="h-12 w-16 rounded object-cover"
-											/>
-										)}
-									</TableCell>
-									<TableCell>
-										<Text weight="medium" maxLines={1}>
-											{library.name}
-										</Text>
-									</TableCell>
-									<TableCell>
-										<Text type="supporting" maxLines={1}>
-											{library.description}
-										</Text>
-									</TableCell>
-									<TableCell>
-										<Text maxLines={1}>
-											{library.authors[0]?.name || "Unknown"}
-										</Text>
-									</TableCell>
-									<TableCell onClick={(e) => e.stopPropagation()}>
-										<Button
-											label={
-												saved ? `${libraryItemCount(saved)} items` : "Save"
-											}
-											variant="ghost"
-											size="sm"
-											icon={
-												saving ? (
-													<Icon icon={Loader2} size="sm" />
-												) : saved ? (
-													<Icon icon={BookmarkCheck} size="sm" />
-												) : (
-													<Icon icon={BookmarkPlus} size="sm" />
-												)
-											}
-											isLoading={saving}
-											onClick={() => handleToggleSave(library)}
-											tooltip={
-												saved
-													? `Remove ${library.name}`
-													: `Save ${library.name}`
-											}
-										/>
-									</TableCell>
-								</TableRow>
-							);
-						})}
-					</TableBody>
-				</Table>
+				<LibraryCatalogTable
+					libraries={filteredLibraries}
+					savedLibraries={savedLibraries}
+					savingId={savingId}
+					onSelect={onLibrarySelect}
+					onToggleSave={handleToggleSave}
+				/>
 
 				{filteredLibraries.length === 0 && (
 					<Text type="supporting" justify="center">

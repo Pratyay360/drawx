@@ -114,7 +114,9 @@ export function McpSettings({ onClose }: McpSettingsProps) {
 						{isOn && display.mcp_url ? (
 							<VStack gap={2}>
 								<HStack justify="between" align="center">
-									<Text type="label" weight="medium">Connect URL</Text>
+									<Text type="label" weight="medium">
+										Connect URL
+									</Text>
 									<Badge label={`Port ${display.port}`} variant="neutral" />
 								</HStack>
 								<HStack justify="between" align="center" gap={2}>

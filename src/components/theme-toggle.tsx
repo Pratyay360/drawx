@@ -4,10 +4,6 @@ import { Check, Monitor, Moon, Palette, Sun } from "lucide-react";
 import { useTheme } from "../hooks/use-theme.ts";
 import { type ThemeName, themeNames, themeRegistry } from "../themes/index.ts";
 
-/**
- * Theme picker: switches the app theme (Butter / Neutral / Matcha / Stone / Y2K / Gothic)
- * and the color mode (light / dark / system). Copied from drawy/src/components/theme-toggle.tsx.
- */
 export function ThemeToggle() {
 	const { themeName, modePreference, setThemeName, setMode } = useTheme();
 	const current = themeRegistry[themeName];

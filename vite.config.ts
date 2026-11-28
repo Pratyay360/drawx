@@ -1,14 +1,29 @@
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const host = process.env.TAURI_DEV_HOST;
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 
 export default defineConfig(async () => ({
 	// GitHub Pages project site lives under /drawx/. Tauri (tauri://localhost)
 	// and local dev need "/". The Pages workflow sets GITHUB_PAGES=true.
 	base: process.env.GITHUB_PAGES === "true" ? "/drawx/" : "/",
-	plugins: [react(), tailwindcss()],
+	plugins: [
+		react(),
+		tailwindcss(),
+		// sentryVitePlugin must be last; skips upload without SENTRY_AUTH_TOKEN.
+		sentryVitePlugin({
+			org: "self-v0w",
+			project: "drawx",
+			authToken: sentryAuthToken,
+			disable: !sentryAuthToken,
+			sourcemaps: {
+				filesToDeleteAfterUpload: ["./dist/**/*.map"],
+			},
+		}),
+	],
 
 	clearScreen: false,
 
@@ -38,5 +53,6 @@ export default defineConfig(async () => ({
 
 	build: {
 		chunkSizeWarningLimit: 10000,
+		sourcemap: sentryAuthToken ? ("hidden" as const) : false,
 	},
 }));

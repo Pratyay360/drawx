@@ -55,7 +55,6 @@ type CanvasStore = {
 	reset: () => void;
 };
 
-// Track last saved data outside the store (not serializable, transient)
 let lastSavedElements: ElementSignature[] = [];
 let lastSavedAppState: Partial<AppState> = {};
 let fetchSeq = 0;

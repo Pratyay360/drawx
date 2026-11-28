@@ -6,26 +6,17 @@ import {
 	SideNav,
 	SideNavCollapseButton,
 	SideNavHeading,
-	SideNavItem,
 	SideNavSection,
 	useSideNavCollapse,
 } from "@astryxdesign/core/SideNav";
 import { HStack, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
-import {
-	Database,
-	FileText,
-	Library,
-	Loader2,
-	PenTool,
-	Plus,
-	Trash2,
-} from "lucide-react";
+import { Database, Library, Loader2, PenTool, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { withTimeout } from "../lib/async.ts";
 import { groupCanvasesByDate } from "../lib/grouping.ts";
-import { requestLibraryBrowse } from "../services/libraries.ts";
+import { requestLibraryBrowse } from "../services/library-events.ts";
 import {
 	type Canvas,
 	createCanvas,
@@ -33,6 +24,7 @@ import {
 	listCanvases,
 } from "../services/tauri.ts";
 import { DatabaseSettings } from "./database-settings.tsx";
+import { CanvasNavItem } from "./sidebar/canvas-nav-item.tsx";
 import { ThemeToggle } from "./theme-toggle.tsx";
 
 const SIDEBAR_COLLAPSED_KEY = "drawx-sidebar-collapsed";
@@ -243,26 +235,12 @@ export function Sidebar() {
 						{grouped.Today.length > 0 && (
 							<SideNavSection title="Today">
 								{grouped.Today.map((canvas) => (
-									<SideNavItem
+									<CanvasNavItem
 										key={canvas.id}
-										label={canvas.title}
-										icon={FileText}
-										href={`/canvas/${canvas.id}`}
-										as={Link}
+										canvas={canvas}
 										isSelected={canvas.id === currentCanvasId}
-										endContent={
-											deletingId === canvas.id ? (
-												<Icon icon={Loader2} size="sm" />
-											) : (
-												<IconButton
-													label="Delete canvas"
-													variant="ghost"
-													size="sm"
-													icon={<Icon icon={Trash2} size="sm" />}
-													onClick={(e) => handleDeleteCanvas(canvas.id, e)}
-												/>
-											)
-										}
+										isDeleting={deletingId === canvas.id}
+										onDelete={(e) => handleDeleteCanvas(canvas.id, e)}
 									/>
 								))}
 							</SideNavSection>
@@ -271,26 +249,12 @@ export function Sidebar() {
 						{grouped.Older.length > 0 && (
 							<SideNavSection title="Older">
 								{grouped.Older.map((canvas) => (
-									<SideNavItem
+									<CanvasNavItem
 										key={canvas.id}
-										label={canvas.title}
-										icon={FileText}
-										href={`/canvas/${canvas.id}`}
-										as={Link}
+										canvas={canvas}
 										isSelected={canvas.id === currentCanvasId}
-										endContent={
-											deletingId === canvas.id ? (
-												<Icon icon={Loader2} size="sm" />
-											) : (
-												<IconButton
-													label="Delete canvas"
-													variant="ghost"
-													size="sm"
-													icon={<Icon icon={Trash2} size="sm" />}
-													onClick={(e) => handleDeleteCanvas(canvas.id, e)}
-												/>
-											)
-										}
+										isDeleting={deletingId === canvas.id}
+										onDelete={(e) => handleDeleteCanvas(canvas.id, e)}
 									/>
 								))}
 							</SideNavSection>

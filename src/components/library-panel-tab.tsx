@@ -6,14 +6,16 @@ import { HStack, StackItem, VStack } from "@astryxdesign/core/Stack";
 import { Text } from "@astryxdesign/core/Text";
 import { Compass, Eye, Library } from "lucide-react";
 import { useEffect, useState } from "react";
+import { getLibraryAssetUrl } from "../services/library-catalog.ts";
 import {
-	getLibraryAssetUrl,
-	getSavedLibraries,
-	libraryItemCount,
 	onLibraryConfigUpdated,
 	requestLibraryBrowse,
+} from "../services/library-events.ts";
+import { getSavedLibraries } from "../services/library-storage.ts";
+import {
+	libraryItemCount,
 	type SavedLibrary,
-} from "../services/libraries.ts";
+} from "../services/library-types.ts";
 
 export function LibraryPanelTab() {
 	const [savedLibraries, setSavedLibraries] = useState<SavedLibrary[]>([]);
