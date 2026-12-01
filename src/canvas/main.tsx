@@ -69,6 +69,11 @@ export function Canvas() {
 		handleExportToSVG,
 	} = useCanvasExports();
 
+	const handleExcalidrawAPI = useCallback<typeof setExcalidrawAPI>(
+		(api) => setExcalidrawAPI(api),
+		[setExcalidrawAPI],
+	);
+
 	const handleTitleSave = useCallback(async () => {
 		if (!id || !titleInput.trim()) return;
 		try {
@@ -160,7 +165,7 @@ export function Canvas() {
 					<LayoutContent isScrollable={false} padding={0}>
 						<div className="relative h-full w-full min-h-0 overflow-hidden">
 							<Excalidraw
-								excalidrawAPI={(api) => setExcalidrawAPI(api)}
+								excalidrawAPI={handleExcalidrawAPI}
 								theme={mode}
 								initialData={{
 									elements,

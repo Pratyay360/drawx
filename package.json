@@ -34,7 +34,7 @@
 		"@iconify/react": "^6.0.4",
 		"@microsoft/clarity": "^1.0.2",
 		"@phosphor-icons/react": "^2.1.10",
-		"@sentry/react": "^11.20.0",
+		"@sentry/react": "^11.21.0",
 		"@sentry/vite-plugin": "^11.20.0",
 		"@stylexjs/stylex": "^0.19.2",
 		"@tauri-apps/api": "^2.12.5",

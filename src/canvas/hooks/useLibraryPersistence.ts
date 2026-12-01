@@ -24,7 +24,11 @@ export function useLibraryPersistence(): UseLibraryPersistenceReturn {
 	const initialLibraryItemsRef = useRef<Promise<
 		import("@excalidraw/excalidraw/types").LibraryItems
 	> | null>(null);
-	initialLibraryItemsRef.current = getUserLibrary().then((items) => items);
+	// Excalidraw reads initialData.libraryItems only on mount. Loading here on
+	// every render would issue a Tauri IPC call for each drawn stroke.
+	if (initialLibraryItemsRef.current === null) {
+		initialLibraryItemsRef.current = getUserLibrary();
+	}
 
 	const handleLibraryChange = useCallback((items: readonly LibraryItem[]) => {
 		pendingLibraryRef.current = [...items];
