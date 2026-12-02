@@ -12,29 +12,29 @@ import { checkForAppUpdates } from "./updater.ts";
 
 let updateCheckStarted = false;
 function maybeCheckForUpdates() {
-	if (updateCheckStarted || !isTauri()) return;
-	updateCheckStarted = true;
-	void checkForAppUpdates();
+  if (updateCheckStarted || !isTauri()) return;
+  updateCheckStarted = true;
+  void checkForAppUpdates();
 }
 
 function App() {
-	useEffect(() => {
-		maybeCheckForUpdates();
-	}, []);
-	return (
-		<BrowserRouter basename={import.meta.env.BASE_URL}>
-			<LinkProvider component={Link}>
-				<Routes>
-					<Route path="/" element={<Dashboard />} />
-					<Route path="/canvas/:id" element={<CanvasComponent />} />
-				</Routes>
-				<LibraryBrowserModal />
-				<UpdatePrompt />
-				<StarPrompt />
-				<SentryErrorButton />
-			</LinkProvider>
-		</BrowserRouter>
-	);
+  useEffect(() => {
+    maybeCheckForUpdates();
+  }, []);
+  return (
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <LinkProvider component={Link}>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/canvas/:id" element={<CanvasComponent />} />
+        </Routes>
+        <LibraryBrowserModal />
+        <UpdatePrompt />
+        <StarPrompt />
+        <SentryErrorButton />
+      </LinkProvider>
+    </BrowserRouter>
+  );
 }
 
 export default App;

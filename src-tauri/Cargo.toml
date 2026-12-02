@@ -11,7 +11,7 @@ edition = "2021"
 before-packaging-command = "cargo tauri build"
 product-name = "drawx"
 identifier = "io.github.pratyay360.drawx"
-resources = [ "icons/**" ]
+resources = ["icons/**"]
 icons = [
   "icons/32x32.png",
   "icons/64x64.png",
@@ -24,9 +24,7 @@ icons = [
 
 [package.metadata.packager.appimage]
 bins = ["/usr/bin/xdg-open"]
-libs = [
-  "libayatana-appindicator3.so.1",
-]
+libs = ["libayatana-appindicator3.so.1"]
 
 
 [package.metadata.packager.appimage.linuxdeploy-plugins]
