@@ -1,6 +1,6 @@
 {
 	"name": "drawx",
-	"version": "1.0.3",
+	"version": "1.0.4",
 	"type": "module",
 	"imports": {
 		"#components/*": "./src/components/*.tsx",
