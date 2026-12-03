@@ -10,9 +10,15 @@ pub struct DbState {
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct DbConfig {
-    pub local_path: Option<String>,
+pub struct DbConfig(pub Option<String>);
+
+impl Default for DbConfig {
+    fn default() -> Self {
+        Self(None)
+    }
 }
+
+impl DbConfig {}
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[allow(dead_code)]
@@ -93,10 +99,10 @@ pub fn clear_stale_db_config(app: &tauri::AppHandle) {
         Ok(config) => config,
         Err(_) => return,
     };
-    if config.local_path.is_none() {
+    if config.0.is_none() {
         return;
     }
-    config.local_path = None;
+    config.0 = None;
     let _ = std::fs::write(
         &config_path,
         serde_json::to_string_pretty(&config).unwrap_or_else(|_| "{\"local_path\": null}".into()),

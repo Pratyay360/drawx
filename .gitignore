@@ -31,3 +31,4 @@ build-dir/
 .env.sentry-build-plugin
 .env
 .freebuff/
+src-tauri/doc/

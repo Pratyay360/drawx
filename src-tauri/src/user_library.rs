@@ -1,7 +1,7 @@
 use crate::db::DbState;
 use crate::time::now_iso;
 
-#[tauri::command]
+#[cfg_attr(cfg, tauri::command)]
 pub fn get_user_library(
     state: tauri::State<'_, DbState>,
 ) -> Result<Vec<serde_json::Value>, String> {
@@ -16,7 +16,7 @@ pub fn get_user_library(
     }
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, tauri::command)]
 pub fn set_user_library(
     state: tauri::State<'_, DbState>,
     items: Vec<serde_json::Value>,

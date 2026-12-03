@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{command, AppHandle, Emitter, Manager};
 
 use crate::db::DbState;
 
@@ -143,8 +143,6 @@ fn handle_connection(mut stream: TcpStream, state: McpState) {
         let _ = stream.flush();
         return;
     }
-
-    // SSE Endpoint (GET /sse)
     if method == "GET" && path == "/sse" {
         let session_id = format!(
             "{:x}",
@@ -247,7 +245,6 @@ fn handle_connection(mut stream: TcpStream, state: McpState) {
         return;
     }
 
-    // POST / or POST /mcp (Direct HTTP JSON-RPC)
     if method == "POST" && (path == "/" || path == "/mcp") {
         let req_json: serde_json::Value = match serde_json::from_slice(&body) {
             Ok(v) => v,
@@ -500,12 +497,10 @@ fn execute_tool(state: &McpState, name: &str, args: &serde_json::Value) -> serde
 
             let count = normalized.len();
 
-            // 1. Update in-memory active canvas
             if let Ok(mut active) = state.active_canvas.lock() {
                 active.elements.extend(normalized.clone());
             }
 
-            // 2. Emit live event to webview
             let _ = state
                 .app_handle
                 .emit("drawx://mcp-add-elements", &normalized);
@@ -1007,7 +1002,7 @@ fn get_tool_definitions() -> Vec<serde_json::Value> {
     ]
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, command)]
 pub fn sync_active_canvas(
     state: tauri::State<'_, McpState>,
     id: String,
@@ -1024,12 +1019,12 @@ pub fn sync_active_canvas(
     Ok(())
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, command)]
 pub fn get_mcp_status(state: tauri::State<'_, McpState>) -> Result<serde_json::Value, String> {
     Ok(build_mcp_status(&state))
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, command)]
 pub fn set_mcp_enabled(
     state: tauri::State<'_, McpState>,
     enabled: bool,

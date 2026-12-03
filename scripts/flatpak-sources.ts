@@ -47,7 +47,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const repoRoot = resolve(import.meta.dir, "..");
-const generator = Bun.env.FLATPAK_BUN_GENERATOR ?? "flatpak-bun-generator@latest";
+const generator =
+	Bun.env.FLATPAK_BUN_GENERATOR ?? "flatpak-bun-generator@latest";
 
 const DEFAULT_LOCKFILE = "bun.lock";
 const DEFAULT_OUTPUT = "flatpak/generated-sources.json";
@@ -61,105 +62,122 @@ const NPM_CACHE_PREFIX = "bun_cache/";
  * archives cannot be unpacked as a normal user. They stay `type: file` sources
  * and are unpacked by the Flatpak manifest's build-commands.
  */
-const MODE_LESS_ARCHIVES = new Set(["@excalidraw/laser-pointer", "@excalidraw/random-username"]);
+const MODE_LESS_ARCHIVES = new Set([
+	"@excalidraw/laser-pointer",
+	"@excalidraw/random-username",
+]);
 
 type FlatpakSource = Record<string, unknown>;
 
 /** Rewrite only the top-level `lockfileVersion`; the rest passes through verbatim. */
 export function relabelToV1(text: string): string {
-  return text.replace(/("lockfileVersion"\s*:\s*)\d+/, (_match, prefix: string) => `${prefix}1`);
+	return text.replace(
+		/("lockfileVersion"\s*:\s*)\d+/,
+		(_match, prefix: string) => `${prefix}1`,
+	);
 }
 
 /** True for the `package.tgz` sources the generator drops into Bun's npm cache. */
 export function isNpmTarballSource(source: FlatpakSource): boolean {
-  return (
-    source.type === "file" &&
-    typeof source.dest === "string" &&
-    source.dest.startsWith(NPM_CACHE_PREFIX) &&
-    source["dest-filename"] === "package.tgz"
-  );
+	return (
+		source.type === "file" &&
+		typeof source.dest === "string" &&
+		source.dest.startsWith(NPM_CACHE_PREFIX) &&
+		source["dest-filename"] === "package.tgz"
+	);
 }
 
 /** The package name of a `bun_cache/<name>@<version>@@@1` cache directory. */
 export function packageName(dest: string): string {
-  const entry = dest.slice(NPM_CACHE_PREFIX.length).split("@@@")[0] ?? "";
-  return entry.slice(0, entry.lastIndexOf("@"));
+	const entry = dest.slice(NPM_CACHE_PREFIX.length).split("@@@")[0] ?? "";
+	return entry.slice(0, entry.lastIndexOf("@"));
 }
 
 /** Turn a cached npm tarball into an archive flatpak-builder extracts in place. */
 export function toArchiveSource(source: FlatpakSource): FlatpakSource {
-  const { "dest-filename": _dropped, ...rest } = source;
-  return { ...rest, type: "archive", "strip-components": 1 };
+	const { "dest-filename": _dropped, ...rest } = source;
+	return { ...rest, type: "archive", "strip-components": 1 };
 }
 
 /** Read `--output <path>` / `--output=<path>` out of the pass-through flags. */
 function requestedOutput(args: string[]): string | undefined {
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--output") return args[i + 1];
-    if (arg?.startsWith("--output=")) return arg.slice("--output=".length);
-  }
-  return undefined;
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i];
+		if (arg === "--output") return args[i + 1];
+		if (arg?.startsWith("--output=")) return arg.slice("--output=".length);
+	}
+	return undefined;
 }
 
 async function main(): Promise<void> {
-  const args = Bun.argv.slice(2);
-  let lockfile = DEFAULT_LOCKFILE;
-  if (args[0] && !args[0].startsWith("-")) {
-    lockfile = args.shift() as string;
-  }
+	const args = Bun.argv.slice(2);
+	let lockfile = DEFAULT_LOCKFILE;
+	if (args[0] && !args[0].startsWith("-")) {
+		lockfile = args.shift() as string;
+	}
 
-  const lockfilePath = resolve(repoRoot, lockfile);
-  if (!(await Bun.file(lockfilePath).exists())) {
-    throw new Error(`lockfile not found: ${lockfile}`);
-  }
+	const lockfilePath = resolve(repoRoot, lockfile);
+	if (!(await Bun.file(lockfilePath).exists())) {
+		throw new Error(`lockfile not found: ${lockfile}`);
+	}
 
-  const customOutput = requestedOutput(args);
-  const output = customOutput ?? DEFAULT_OUTPUT;
-  const staging = mkdtempSync(join(tmpdir(), "flatpak-sources-"));
-  const stagedLockfile = join(staging, "bun.lock");
-  const generatorArgs = [stagedLockfile, ...args];
-  if (customOutput === undefined) {
-    generatorArgs.push("--output", output);
-  }
+	const customOutput = requestedOutput(args);
+	const output = customOutput ?? DEFAULT_OUTPUT;
+	const staging = mkdtempSync(join(tmpdir(), "flatpak-sources-"));
+	const stagedLockfile = join(staging, "bun.lock");
+	const generatorArgs = [stagedLockfile, ...args];
+	if (customOutput === undefined) {
+		generatorArgs.push("--output", output);
+	}
 
-  try {
-    writeFileSync(stagedLockfile, relabelToV1(readFileSync(lockfilePath, "utf8")));
+	try {
+		writeFileSync(
+			stagedLockfile,
+			relabelToV1(readFileSync(lockfilePath, "utf8")),
+		);
 
-    console.log(`Generating Flatpak sources from ${lockfile} (v1-labelled copy)...`);
-    const proc = Bun.spawn(["bunx", generator, ...generatorArgs], {
-      cwd: repoRoot,
-      stdio: ["inherit", "inherit", "inherit"],
-    });
-    if ((await proc.exited) !== 0) {
-      throw new Error(`flatpak-bun-generator exited with code ${proc.exitCode}`);
-    }
-  } finally {
-    rmSync(staging, { recursive: true, force: true });
-  }
+		console.log(
+			`Generating Flatpak sources from ${lockfile} (v1-labelled copy)...`,
+		);
+		const proc = Bun.spawn(["bunx", generator, ...generatorArgs], {
+			cwd: repoRoot,
+			stdio: ["inherit", "inherit", "inherit"],
+		});
+		if ((await proc.exited) !== 0) {
+			throw new Error(
+				`flatpak-bun-generator exited with code ${proc.exitCode}`,
+			);
+		}
+	} finally {
+		rmSync(staging, { recursive: true, force: true });
+	}
 
-  const outputPath = resolve(repoRoot, output);
-  const sources = JSON.parse(readFileSync(outputPath, "utf8")) as FlatpakSource[];
-  let converted = 0;
-  let kept = 0;
-  const patched = sources.map((source) => {
-    if (!isNpmTarballSource(source)) return source;
-    const name = packageName(source.dest as string);
-    if (MODE_LESS_ARCHIVES.has(name)) {
-      kept++;
-      return source;
-    }
-    converted++;
-    return toArchiveSource(source);
-  });
+	const outputPath = resolve(repoRoot, output);
+	const sources = JSON.parse(
+		readFileSync(outputPath, "utf8"),
+	) as FlatpakSource[];
+	let converted = 0;
+	let kept = 0;
+	const patched = sources.map((source) => {
+		if (!isNpmTarballSource(source)) return source;
+		const name = packageName(source.dest as string);
+		if (MODE_LESS_ARCHIVES.has(name)) {
+			kept++;
+			return source;
+		}
+		converted++;
+		return toArchiveSource(source);
+	});
 
-  await Bun.write(outputPath, `${JSON.stringify(patched, null, 2)}\n`);
-  console.log(`Unpacked ${converted} npm tarballs via type: archive -> ${output}`);
-  if (kept > 0) {
-    console.log(
-      `Kept ${kept} tarball(s) unextracted (mode-less directories): ${[...MODE_LESS_ARCHIVES].join(", ")}`,
-    );
-  }
+	await Bun.write(outputPath, `${JSON.stringify(patched, null, 2)}\n`);
+	console.log(
+		`Unpacked ${converted} npm tarballs via type: archive -> ${output}`,
+	);
+	if (kept > 0) {
+		console.log(
+			`Kept ${kept} tarball(s) unextracted (mode-less directories): ${[...MODE_LESS_ARCHIVES].join(", ")}`,
+		);
+	}
 }
 
 await main();

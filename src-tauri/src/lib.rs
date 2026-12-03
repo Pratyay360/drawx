@@ -24,8 +24,6 @@ const SENTRY_DSN: &str = "https://41990cc48e061c70a5a043e635b63eb6@o451075818120
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // The frontend initialises the browser SDK itself (see src/lib/sentry.ts),
-    // so don't let the plugin inject a second client into the webview.
     let sentry_plugin = Sentry::with_options(Options {
         javascript: JavaScriptOptions::no_injection(),
         ..Default::default()
@@ -41,12 +39,9 @@ pub fn run() {
     let options =
         options.add_integration(sentry::integrations::minidump::MinidumpIntegration::new());
 
-    // Caution! Everything before here runs in both app and crash reporter
-    // processes. Everything after here runs in only the app process.
     let _guard = sentry::init(options);
     sentry::logger_info!("drawx app starting");
     sentry::metrics::counter("drawx.app_start", 1).capture();
-    // Everything after here runs in only the app process.
 
     tauri::Builder::default()
         .plugin(sentry_plugin)
@@ -64,8 +59,8 @@ pub fn run() {
             let custom_path = if config_path.exists() {
                 let content = std::fs::read_to_string(&config_path).unwrap_or_default();
                 let config: db::DbConfig =
-                    serde_json::from_str(&content).unwrap_or(db::DbConfig { local_path: None });
-                config.local_path
+                    serde_json::from_str(&content).unwrap_or(db::DbConfig(None));
+                config.0
             } else {
                 None
             };

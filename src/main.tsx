@@ -13,27 +13,27 @@ import { themeRegistry } from "./themes/index.ts";
 initSentry();
 
 function ThemedApp() {
-  const { themeName, modePreference } = useTheme();
-  const entry = themeRegistry[themeName];
-  return (
-    <Theme theme={entry.theme} mode={entry.darkOnly ? "dark" : modePreference}>
-      <App />
-    </Theme>
-  );
+	const { themeName, modePreference } = useTheme();
+	const entry = themeRegistry[themeName];
+	return (
+		<Theme theme={entry.theme} mode={entry.darkOnly ? "dark" : modePreference}>
+			<App />
+		</Theme>
+	);
 }
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Root element #root not found");
 const root = ReactDOM.createRoot(rootElement, {
-  // Errors caught by Sentry.ErrorBoundary are reported by the boundary itself,
-  // so only the hooks it cannot see need handlers.
-  onUncaughtError: Sentry.reactErrorHandler(),
-  onRecoverableError: Sentry.reactErrorHandler(),
+	// Errors caught by Sentry.ErrorBoundary are reported by the boundary itself,
+	// so only the hooks it cannot see need handlers.
+	onUncaughtError: Sentry.reactErrorHandler(),
+	onRecoverableError: Sentry.reactErrorHandler(),
 });
 root.render(
-  <React.StrictMode>
-    <Sentry.ErrorBoundary fallback={<p>Something went wrong.</p>}>
-      <ThemedApp />
-    </Sentry.ErrorBoundary>
-  </React.StrictMode>,
+	<React.StrictMode>
+		<Sentry.ErrorBoundary fallback={<p>Something went wrong.</p>}>
+			<ThemedApp />
+		</Sentry.ErrorBoundary>
+	</React.StrictMode>,
 );

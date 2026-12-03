@@ -100,7 +100,7 @@ pub fn get_saved_libraries(state: tauri::State<'_, DbState>) -> Result<Vec<Saved
     Ok(rows.filter_map(|r| r.ok()).collect())
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, tauri::command)]
 pub fn save_library(state: tauri::State<'_, DbState>, library: SavedLibrary) -> Result<(), String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     conn.execute(
@@ -134,7 +134,7 @@ pub fn save_library(state: tauri::State<'_, DbState>, library: SavedLibrary) -> 
     Ok(())
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, tauri::command)]
 pub fn save_library_content(
     state: tauri::State<'_, DbState>,
     id: String,
@@ -156,7 +156,7 @@ pub fn save_library_content(
     Ok(())
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, tauri::command)]
 pub fn remove_saved_library(state: tauri::State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     conn.execute("DELETE FROM libraries WHERE id = ?1", rusqlite::params![id])

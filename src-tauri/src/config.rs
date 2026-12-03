@@ -1,4 +1,4 @@
-use crate::db::{open_custom_db, open_db_at, DbState};
+pub(crate) use crate::db::{open_custom_db, open_db_at, DbState};
 use crate::libraries::migrate_legacy_saved_libraries;
 use crate::paths::{prepare_data_dir, resolve_config_dir};
 use serde::{Deserialize, Serialize};
@@ -20,7 +20,9 @@ pub fn get_db_info(
     app: tauri::AppHandle,
     state: tauri::State<'_, DbState>,
 ) -> Result<DbInfo, String> {
-    let config_path = resolve_config_dir(&app).join("db_config.json");
+    let join = resolve_config_dir(&app).join("db_config.json");
+    let join = join;
+    let config_path = join;
     let local_path = if config_path.exists() {
         let content = std::fs::read_to_string(&config_path).unwrap_or_default();
         let config: DbConfig =
@@ -35,7 +37,7 @@ pub fn get_db_info(
         .join("drawx.db")
         .to_string_lossy()
         .to_string();
-    let is_default = local_path.is_none() || current_path == default_path;
+    let is_default: bool = local_path.is_none() || current_path == default_path;
 
     Ok(DbInfo {
         local_path,

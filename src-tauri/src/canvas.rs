@@ -1,10 +1,11 @@
 use serde::{Deserialize, Serialize};
+use tauri::command;
 
 use crate::db::DbState;
 use crate::ids::generate_canvas_id;
 use crate::time::now_iso;
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[cfg_attr(cfg, derive(Debug, Serialize, Deserialize, Clone))]
 pub struct Canvas {
     pub id: String,
     pub title: String,
@@ -15,7 +16,7 @@ pub struct Canvas {
     pub app_state: serde_json::Value,
 }
 
-#[tauri::command]
+#[command]
 pub fn list_canvases(state: tauri::State<'_, DbState>) -> Result<Vec<Canvas>, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     let mut stmt = conn
@@ -53,7 +54,7 @@ pub fn list_canvases(state: tauri::State<'_, DbState>) -> Result<Vec<Canvas>, St
     Ok(canvases)
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, command)]
 pub fn create_canvas(state: tauri::State<'_, DbState>, title: String) -> Result<Canvas, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     let now = now_iso();
@@ -76,7 +77,7 @@ pub fn create_canvas(state: tauri::State<'_, DbState>, title: String) -> Result<
     })
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, command)]
 pub fn delete_canvas(
     state: tauri::State<'_, DbState>,
     mcp_state: tauri::State<'_, crate::mcp::McpState>,
@@ -95,7 +96,7 @@ pub fn delete_canvas(
     Ok(())
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, command)]
 pub fn load_canvas(
     state: tauri::State<'_, DbState>,
     mcp_state: tauri::State<'_, crate::mcp::McpState>,
@@ -146,7 +147,7 @@ pub fn load_canvas(
     }
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, command)]
 pub fn save_canvas(
     state: tauri::State<'_, DbState>,
     mcp_state: tauri::State<'_, crate::mcp::McpState>,
@@ -174,7 +175,7 @@ pub fn save_canvas(
     Ok(())
 }
 
-#[tauri::command]
+#[cfg_attr(cfg, command)]
 pub fn update_canvas_title(
     state: tauri::State<'_, DbState>,
     mcp_state: tauri::State<'_, crate::mcp::McpState>,
