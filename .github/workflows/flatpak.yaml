@@ -40,6 +40,9 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Repair flatpak system state
+        run: flatpak --system repair
+
       - name: Build Flatpak
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6.8
         with:
