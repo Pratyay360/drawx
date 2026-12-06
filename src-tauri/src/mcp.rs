@@ -1002,7 +1002,7 @@ fn get_tool_definitions() -> Vec<serde_json::Value> {
     ]
 }
 
-#[cfg_attr(cfg, command)]
+#[command]
 pub fn sync_active_canvas(
     state: tauri::State<'_, McpState>,
     id: String,
@@ -1019,12 +1019,12 @@ pub fn sync_active_canvas(
     Ok(())
 }
 
-#[cfg_attr(cfg, command)]
+#[command]
 pub fn get_mcp_status(state: tauri::State<'_, McpState>) -> Result<serde_json::Value, String> {
     Ok(build_mcp_status(&state))
 }
 
-#[cfg_attr(cfg, command)]
+#[command]
 pub fn set_mcp_enabled(
     state: tauri::State<'_, McpState>,
     enabled: bool,
