@@ -4,3 +4,4 @@
 [submodule "flatpak"]
 	path = flatpak
 	url = https://github.com/Pratyay360/flatpak.git
+	branch = new-pr
