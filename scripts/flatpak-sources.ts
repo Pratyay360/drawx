@@ -31,6 +31,15 @@
  *    MODE_LESS_ARCHIVES below and are left as `type: file` sources; the
  *    Flatpak manifest's build-commands unpack them instead.
  *
+ * 3. Array `os` metadata
+ *    The generator only keeps a package when its `os` metadata is the string
+ *    `"linux"` (or absent), so a package whose `os` is a negated array such
+ *    as the `bun` package's `["!aix", "!sunos", "!openbsd"]` is dropped even
+ *    though it runs on Linux. `bun install --offline` then fails with
+ *    `--offline: "bun" is not in the cache`. We re-add such packages (when
+ *    their cache directory name is the plain `name@version`, i.e. the version
+ *    has no pre-release suffix) as `type: archive` sources below.
+ *
  * Usage:
  *   bun scripts/flatpak-sources.ts [lockfile] [generator flags...]
  *
@@ -97,6 +106,142 @@ export function packageName(dest: string): string {
 export function toArchiveSource(source: FlatpakSource): FlatpakSource {
 	const { "dest-filename": _dropped, ...rest } = source;
 	return { ...rest, type: "archive", "strip-components": 1 };
+}
+
+/** Remove trailing commas (outside strings) so the JSONC lockfile parses as JSON. */
+export function stripTrailingCommas(text: string): string {
+	let result = "";
+	let inString = false;
+	let escaping = false;
+	for (let i = 0; i < text.length; i++) {
+		const char = text[i];
+		if (inString) {
+			result += char;
+			if (escaping) {
+				escaping = false;
+			} else if (char === "\\") {
+				escaping = true;
+			} else if (char === '"') {
+				inString = false;
+			}
+			continue;
+		}
+		if (char === '"') {
+			inString = true;
+			result += char;
+			continue;
+		}
+		if (char === ",") {
+			let lookahead = i + 1;
+			while (lookahead < text.length && /\s/.test(text[lookahead] ?? "")) {
+				lookahead++;
+			}
+			const next = text[lookahead];
+			if (next === "}" || next === "]") continue;
+		}
+		result += char;
+	}
+	return result;
+}
+
+/** Whether an npm `os` field allows Linux (string, positive list, or negated list). */
+export function runsOnLinux(os: unknown): boolean {
+	if (os === undefined) return true;
+	if (typeof os === "string") return os === "linux";
+	if (!Array.isArray(os) || os.length === 0) return false;
+	if (os.includes("linux")) return true;
+	return (
+		os.every((entry) => typeof entry === "string" && entry.startsWith("!")) &&
+		!os.includes("!linux")
+	);
+}
+
+function flatpakArch(cpu: unknown): string | undefined {
+	if (cpu === "x64") return "x86_64";
+	if (cpu === "arm64") return "aarch64";
+	return undefined;
+}
+
+/**
+ * Sources for lockfile packages dropped by the generator because their `os`
+ * metadata is an array (see the header note), e.g. `bun@1.4.5`. Packages
+ * already present, non-npm entries, and pre-release versions (whose Bun
+ * cache names are wyhash-hashed upstream) are left alone.
+ */
+export function arrayOsSources(
+	lockfileText: string,
+	existing: FlatpakSource[],
+): FlatpakSource[] {
+	let packages: Record<string, unknown>;
+	try {
+		packages =
+			(
+				JSON.parse(stripTrailingCommas(lockfileText)) as {
+					packages?: Record<string, unknown>;
+				}
+			).packages ?? {};
+	} catch {
+		return [];
+	}
+
+	const urls = new Set(
+		existing
+			.map((source) => source.url)
+			.filter((url) => typeof url === "string"),
+	);
+	const seen = new Set<string>();
+	const added: FlatpakSource[] = [];
+
+	for (const entry of Object.values(packages)) {
+		if (!Array.isArray(entry) || entry.length < 4) continue;
+		const [identifier, registry, meta, integrity] = entry;
+		if (typeof identifier !== "string" || typeof integrity !== "string") {
+			continue;
+		}
+		if (registry !== "" || !integrity) continue;
+		if (!meta || typeof meta !== "object") continue;
+		const { os, cpu } = meta as { os?: unknown; cpu?: unknown };
+		if (!Array.isArray(os) || !runsOnLinux(os)) continue;
+
+		const atIdx = identifier.lastIndexOf("@");
+		if (atIdx <= 0) continue;
+		const name = identifier.slice(0, atIdx);
+		const version = identifier.slice(atIdx + 1);
+		// Pre-release cache names are hashed by the generator; don't guess them.
+		if (!name || !version || version.includes("-") || seen.has(identifier)) {
+			continue;
+		}
+		seen.add(identifier);
+
+		const basename = name.startsWith("@") ? name.split("/")[1] : name;
+		const url = `https://registry.npmjs.org/${name}/-/${basename}-${version}.tgz`;
+		if (!basename || urls.has(url)) continue;
+
+		const dashIdx = integrity.indexOf("-");
+		if (dashIdx <= 0) continue;
+		const checksumType = integrity.slice(0, dashIdx);
+		const checksumValue = integrity.slice(dashIdx + 1);
+		const checksumHex = Array.from(
+			Uint8Array.from(atob(checksumValue), (c) => c.charCodeAt(0)),
+			(byte) => byte.toString(16).padStart(2, "0"),
+		).join("");
+
+		const arches = new Set(
+			(Array.isArray(cpu) ? cpu : [cpu])
+				.map(flatpakArch)
+				.filter((arch) => arch !== undefined),
+		);
+
+		added.push({
+			type: "archive",
+			url,
+			[checksumType]: checksumHex,
+			dest: `bun_cache/${identifier}@@@1`,
+			...(arches.size === 1 ? { "only-arches": [...arches] } : {}),
+			"strip-components": 1,
+		});
+	}
+	return added;
 }
 
 /** Read `--output <path>` / `--output=<path>` out of the pass-through flags. */
@@ -168,6 +313,27 @@ async function main(): Promise<void> {
 		converted++;
 		return toArchiveSource(source);
 	});
+
+	const injected = arrayOsSources(readFileSync(lockfilePath, "utf8"), patched);
+	for (const source of injected) {
+		const dest = source.dest as string;
+		const idx = patched.findIndex(
+			(candidate) =>
+				typeof candidate.dest === "string" && candidate.dest > dest,
+		);
+		if (idx === -1) {
+			patched.push(source);
+		} else {
+			patched.splice(idx, 0, source);
+		}
+	}
+	if (injected.length > 0) {
+		console.log(
+			`Re-added ${injected.length} package(s) dropped for array \`os\` metadata: ${injected
+				.map((source) => String(source.dest))
+				.join(", ")}`,
+		);
+	}
 
 	await Bun.write(outputPath, `${JSON.stringify(patched, null, 2)}\n`);
 	console.log(
