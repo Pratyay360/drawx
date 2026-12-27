@@ -44,6 +44,14 @@ pub fn run() {
     sentry::metrics::counter("drawx.app_start", 1).capture();
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_persisted_scope::init())
+        .plugin(tauri_plugin_upload::init())
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .level(tauri_plugin_log::log::LevelFilter::Info)
+                .build(),
+        )
+        .plugin(tauri_plugin_cli::init())
         .plugin(sentry_plugin)
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())

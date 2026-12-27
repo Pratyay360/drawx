@@ -25,6 +25,18 @@ import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sidebar } from "../../components/sidebar.tsx";
 import { useDashboardStore, type ViewMode } from "../../stores/dashboard.ts";
+import { useWebMcpTools } from "../../hooks/use-webmcp.ts";
+import {
+	createCanvas,
+	deleteCanvas,
+	listCanvases,
+	loadCanvas,
+	setMcpEnabled,
+	updateCanvasTitle,
+} from "../../services/tauri.ts";
+import { fetchLibraries, searchLibraries } from "../../services/library-catalog.ts";
+import { setThemeState } from "../../hooks/use-theme.ts";
+import { isThemeName } from "../../themes/index.ts";
 import { CanvasGrid } from "./components/CanvasGrid.tsx";
 import { CanvasTable } from "./components/CanvasTable.tsx";
 import { useDashboardData } from "./hooks/useDashboardData.ts";
@@ -133,6 +145,176 @@ export function Dashboard() {
 		},
 		[navigate],
 	);
+
+	useWebMcpTools(() => [
+		{
+			name: "list_canvases",
+			description:
+				"List all saved canvases (drawings) in Drawx. Returns id, title, and last updated time. Use when the user asks what drawings exist or wants to find a canvas.",
+			inputSchema: { type: "object", properties: {}, additionalProperties: false },
+			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
+			execute: async () => {
+				const all = await listCanvases();
+				return all.map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }));
+			},
+		},
+		{
+			name: "search_canvases",
+			description:
+				"Filter the dashboard canvas list by a text query matching canvas titles. Updates the visible list. Use when the user wants to find a drawing by name.",
+			inputSchema: {
+				type: "object",
+				properties: { query: { type: "string" } },
+				required: ["query"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: false },
+			execute: async ({ query }) => {
+				const q = String(query ?? "").trim();
+				useDashboardStore.getState().setSearchQuery(q);
+				const all = await listCanvases();
+				const filtered = all.filter((c) =>
+					c.title.toLowerCase().includes(q.toLowerCase()),
+				);
+				return filtered.map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }));
+			},
+		},
+		{
+			name: "create_canvas",
+			description:
+				"Create a new canvas (drawing) with the given title and open it. Use when the user wants to start a new drawing.",
+			inputSchema: {
+				type: "object",
+				properties: { title: { type: "string" } },
+				required: ["title"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			execute: async ({ title }) => {
+				const t = String(title ?? "").trim();
+				if (!t) throw new Error("title is required");
+				const canvas = await createCanvas(t);
+				useDashboardStore.getState().reload();
+				navigate(`/canvas/${canvas.id}`);
+				return `Created and opened canvas "${canvas.title}" (id: ${canvas.id}).`;
+			},
+		},
+		{
+			name: "open_canvas",
+			description:
+				"Open an existing canvas by its id. Use when the user wants to view or edit a specific drawing.",
+			inputSchema: {
+				type: "object",
+				properties: { id: { type: "string" } },
+				required: ["id"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: false },
+			execute: async ({ id }) => {
+				const canvas = await loadCanvas(String(id));
+				if (!canvas) throw new Error(`Canvas ${id} not found`);
+				navigate(`/canvas/${canvas.id}`);
+				return `Opened canvas "${canvas.title}".`;
+			},
+		},
+		{
+			name: "delete_canvas",
+			description:
+				"Delete a canvas by its id. This is permanent. Use only when the user clearly wants to remove a drawing.",
+			inputSchema: {
+				type: "object",
+				properties: { id: { type: "string" } },
+				required: ["id"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: false, consequentialHint: true, untrustedContentHint: false },
+			execute: async ({ id }) => {
+				await deleteCanvas(String(id));
+				useDashboardStore.getState().reload();
+				return `Deleted canvas ${id}.`;
+			},
+		},
+		{
+			name: "rename_canvas",
+			description:
+				"Rename a canvas by its id. Use when the user wants to change a drawing's title.",
+			inputSchema: {
+				type: "object",
+				properties: { id: { type: "string" }, title: { type: "string" } },
+				required: ["id", "title"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			execute: async ({ id, title }) => {
+				const t = String(title ?? "").trim();
+				if (!t) throw new Error("title is required");
+				await updateCanvasTitle(String(id), t);
+				useDashboardStore.getState().reload();
+				return `Renamed canvas ${id} to "${t}".`;
+			},
+		},
+		{
+			name: "toggle_mcp_server",
+			description:
+				"Enable or disable the Drawx MCP server that lets external AI tools read and edit the active canvas. Use when the user wants to turn MCP access on or off.",
+			inputSchema: {
+				type: "object",
+				properties: { enabled: { type: "boolean" } },
+				required: ["enabled"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			execute: async ({ enabled }) => {
+				const status = await setMcpEnabled(Boolean(enabled));
+				if (!status) throw new Error("Failed to update MCP server state");
+				return `MCP server is now ${status.running ? "running" : "stopped"} on port ${status.port}.`;
+			},
+		},
+		{
+			name: "search_libraries",
+			description:
+				"Search the public Excalidraw library catalog by name, description, or author. Returns matching libraries. Use when the user wants to find reusable shape libraries.",
+			inputSchema: {
+				type: "object",
+				properties: { query: { type: "string" } },
+				required: ["query"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
+			execute: async ({ query }) => {
+				const libs = await fetchLibraries();
+				const filtered = searchLibraries(libs, String(query ?? ""));
+				return filtered.slice(0, 20).map((l) => ({
+					id: l.id,
+					name: l.name,
+					description: l.description,
+					source: l.source,
+				}));
+			},
+		},
+		{
+			name: "set_theme",
+			description:
+				"Change the app theme. Use when the user wants a different visual theme.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					theme: {
+						type: "string",
+						enum: ["butter", "neutral", "matcha", "stone", "y2k", "gothic"],
+					},
+				},
+				required: ["theme"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			execute: async ({ theme }) => {
+				if (!isThemeName(String(theme))) throw new Error("unknown theme");
+				setThemeState({ name: String(theme) as never });
+				return `Theme set to ${theme}.`;
+			},
+		},
+	]);
 
 	const filteredCanvases = canvases.filter((canvas) =>
 		canvas.title.toLowerCase().includes(searchQuery.toLowerCase()),

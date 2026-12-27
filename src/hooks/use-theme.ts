@@ -210,4 +210,4 @@ if (typeof matchMedia !== "undefined") {
 	});
 }
 
-export { getEffectiveMode };
+export { getEffectiveMode, setStateInternal as setThemeState };

@@ -16,6 +16,11 @@ import { useCanvasData } from "./hooks/useCanvasData.ts";
 import { useCanvasExports } from "./hooks/useCanvasExports.ts";
 import { useLibraryPersistence } from "./hooks/useLibraryPersistence.ts";
 import { useMcpSync } from "./hooks/useMcpSync.ts";
+import { useWebMcpTools } from "../hooks/use-webmcp.ts";
+import { useCanvasStore } from "../stores/canvas.ts";
+import { deleteCanvas, listCanvases, loadCanvas, setMcpEnabled, updateCanvasTitle } from "../services/tauri.ts";
+import { setThemeState } from "../hooks/use-theme.ts";
+import { isThemeName } from "../themes/index.ts";
 
 export function Canvas() {
 	const { id } = useParams<{ id: string }>();
@@ -34,6 +39,148 @@ export function Canvas() {
 	} = useCanvasData(id);
 
 	useMcpSync(id);
+
+	useWebMcpTools(() => {
+		const tools: WebMCP.ModelContextTool[] = [];
+		tools.push({
+			name: "add_elements_to_canvas",
+			description:
+				"Add Excalidraw elements (shapes, text, arrows, etc.) to the currently open canvas. Pass an array of element objects. Use when the user wants to draw or add content to the canvas.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					elements: {
+						type: "array",
+						items: { type: "object" },
+						minItems: 1,
+					},
+				},
+				required: ["elements"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			execute: async ({ elements }) => {
+				const incoming = Array.isArray(elements) ? elements : [];
+				if (incoming.length === 0) throw new Error("elements must be a non-empty array");
+				const store = useCanvasStore.getState();
+				const { elements: current } = store.getLatestScene();
+				store.applyExternalScene([...current, ...incoming]);
+				return `Added ${incoming.length} element(s) to the canvas.`;
+			},
+		});
+		tools.push({
+			name: "clear_canvas",
+			description:
+				"Clear all elements from the currently open canvas. Destructive. Use only when the user wants to empty the canvas.",
+			inputSchema: { type: "object", properties: {}, additionalProperties: false },
+			annotations: { readOnlyHint: false, consequentialHint: true, untrustedContentHint: false },
+			execute: async () => {
+				useCanvasStore.getState().applyExternalScene([]);
+				return "Cleared the canvas.";
+			},
+		});
+		tools.push({
+			name: "list_canvases",
+			description:
+				"List all saved canvases (drawings) in Drawx. Returns id, title, and last updated time.",
+			inputSchema: { type: "object", properties: {}, additionalProperties: false },
+			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
+			execute: async () => {
+				const all = await listCanvases();
+				return all.map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }));
+			},
+		});
+		tools.push({
+			name: "open_canvas",
+			description:
+				"Open an existing canvas by its id. Use when the user wants to view or edit a specific drawing.",
+			inputSchema: {
+				type: "object",
+				properties: { id: { type: "string" } },
+				required: ["id"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: false },
+			execute: async ({ id: canvasId }) => {
+				const canvas = await loadCanvas(String(canvasId));
+				if (!canvas) throw new Error(`Canvas ${canvasId} not found`);
+				navigate(`/canvas/${canvas.id}`);
+				return `Opened canvas "${canvas.title}".`;
+			},
+		});
+		if (id) {
+			tools.push({
+				name: "rename_canvas",
+				description:
+					"Rename the currently open canvas. Use when the user wants to change this drawing's title.",
+				inputSchema: {
+					type: "object",
+					properties: { title: { type: "string" } },
+					required: ["title"],
+					additionalProperties: false,
+				},
+				annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+				execute: async ({ title }) => {
+					const t = String(title ?? "").trim();
+					if (!t) throw new Error("title is required");
+					await updateCanvasTitle(id, t);
+					useCanvasStore.getState().setTitleInput(t);
+					return `Renamed canvas to "${t}".`;
+				},
+			});
+			tools.push({
+				name: "delete_canvas",
+				description:
+					"Delete the currently open canvas. Permanent. Use only when the user clearly wants to remove this drawing.",
+				inputSchema: { type: "object", properties: {}, additionalProperties: false },
+				annotations: { readOnlyHint: false, consequentialHint: true, untrustedContentHint: false },
+				execute: async () => {
+					await deleteCanvas(id);
+					navigate("/");
+					return `Deleted canvas ${id}.`;
+				},
+			});
+		}
+		tools.push({
+			name: "toggle_mcp_server",
+			description:
+				"Enable or disable the Drawx MCP server that lets external AI tools read and edit the active canvas.",
+			inputSchema: {
+				type: "object",
+				properties: { enabled: { type: "boolean" } },
+				required: ["enabled"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			execute: async ({ enabled }) => {
+				const status = await setMcpEnabled(Boolean(enabled));
+				if (!status) throw new Error("Failed to update MCP server state");
+				return `MCP server is now ${status.running ? "running" : "stopped"} on port ${status.port}.`;
+			},
+		});
+		tools.push({
+			name: "set_theme",
+			description: "Change the app theme. Use when the user wants a different visual theme.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					theme: {
+						type: "string",
+						enum: ["butter", "neutral", "matcha", "stone", "y2k", "gothic"],
+					},
+				},
+				required: ["theme"],
+				additionalProperties: false,
+			},
+			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			execute: async ({ theme }) => {
+				if (!isThemeName(String(theme))) throw new Error("unknown theme");
+				setThemeState({ name: String(theme) as never });
+				return `Theme set to ${theme}.`;
+			},
+		});
+		return tools;
+	});
 
 	const { handleLibraryChange, initialLibraryItems } = useLibraryPersistence();
 
