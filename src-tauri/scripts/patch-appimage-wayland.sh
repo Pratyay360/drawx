@@ -18,26 +18,45 @@ cleanup() {
 trap cleanup EXIT
 
 # 1. Resolve linuxdeploy and appimage tools
-#    The Tauri cache holds linuxdeploy and the AppImage plugin side by side,
-#    and the plugin's file name also matches "linuxdeploy-*.AppImage". The
+#    The Tauri cache holds linuxdeploy and the AppImage plugin side by side
+#    (or in per-tool/per-arch subdirectories in newer bundler versions), and
+#    the plugin's file name also matches "linuxdeploy-*.AppImage". The
 #    lookups below therefore have to stay specific: the plugin only
 #    understands --appdir and rejects linuxdeploy's own flags.
 LINUXDEPLOY_BIN=""
 PLUGIN_BIN=""
-if [ -d "$TAURI_CACHE_DIR" ]; then
-  cached_linuxdeploy=$(find "$TAURI_CACHE_DIR" -maxdepth 1 -name "linuxdeploy-*.AppImage" ! -name "linuxdeploy-plugin-*" -print -quit 2>/dev/null || true)
+find_cached_tool() {
+  local dir="$1"
+  shift
+  [ -d "$dir" ] || return 0
+  find "$dir" -maxdepth 3 -type f "$@" -print -quit 2>/dev/null || true
+}
+if [ -d "$TAURI_CACHE_DIR" ] || [ -d "$SRC_TAURI_DIR/target/.tauri" ]; then
+  cached_linuxdeploy=""
+  cached_plugin=""
+  cached_appimagetool=""
+  for tool_dir in "$TAURI_CACHE_DIR" "$SRC_TAURI_DIR/target/.tauri"; do
+    if [ -z "$cached_linuxdeploy" ]; then
+      cached_linuxdeploy=$(find_cached_tool "$tool_dir" -name "linuxdeploy-*.AppImage" ! -name "linuxdeploy-plugin-*")
+    fi
+    if [ -z "$cached_plugin" ]; then
+      cached_plugin=$(find_cached_tool "$tool_dir" -name "linuxdeploy-plugin-appimage*.AppImage")
+    fi
+    if [ -z "$cached_appimagetool" ]; then
+      cached_appimagetool=$(find_cached_tool "$tool_dir" -name "appimagetool*.AppImage")
+    fi
+  done
+
   if [ -n "$cached_linuxdeploy" ] && [ -f "$cached_linuxdeploy" ]; then
     ln -sf "$cached_linuxdeploy" "$TEMP_BIN/linuxdeploy"
     LINUXDEPLOY_BIN="$TEMP_BIN/linuxdeploy"
   fi
 
-  cached_plugin=$(find "$TAURI_CACHE_DIR" -maxdepth 1 -name "linuxdeploy-plugin-appimage*.AppImage" -print -quit 2>/dev/null || true)
   if [ -n "$cached_plugin" ] && [ -f "$cached_plugin" ]; then
     ln -sf "$cached_plugin" "$TEMP_BIN/linuxdeploy-plugin-appimage"
     PLUGIN_BIN="$TEMP_BIN/linuxdeploy-plugin-appimage"
   fi
 
-  cached_appimagetool=$(find "$TAURI_CACHE_DIR" -maxdepth 1 -name "appimagetool*.AppImage" -print -quit 2>/dev/null || true)
   if [ -n "$cached_appimagetool" ] && [ -f "$cached_appimagetool" ]; then
     ln -sf "$cached_appimagetool" "$TEMP_BIN/appimagetool"
   fi
