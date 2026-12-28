@@ -1,9 +1,12 @@
 name: flatpak
 on:
+  # push:
+  #   branches:
+  #     - main
   workflow_dispatch:
   workflow_run:
-    workflows: ["Tauri v2 Release Process"]
-    types: [completed]
+    workflows: ["release-goreleaser"]
+    types: completed
 
 permissions:
   contents: write

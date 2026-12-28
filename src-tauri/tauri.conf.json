@@ -10,6 +10,7 @@
 		"frontendDist": "../dist"
 	},
 	"plugins": {
+		"cli": {},
 		"updater": {
 			"endpoints": [
 				"https://cdn.crabnebula.app/update/pratyay/drawx/{{target}}-{{arch}}/{{current_version}}"

@@ -2,8 +2,8 @@ name: release-goreleaser
 
 on:
   push:
-    tags:
-      - "[0-9]*"
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
