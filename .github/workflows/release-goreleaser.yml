@@ -2,8 +2,6 @@ name: release-goreleaser
 
 on:
   push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -131,8 +129,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: v1.0.${{ github.run_number }}
-        # Same behaviour as the previous release action: update the release if
-        # the tag already has one, otherwise create it at the built commit.
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist-bundles/* --clobber

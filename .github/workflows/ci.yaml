@@ -1,7 +1,9 @@
 name: Tauri v2 Release Process
 on:
   workflow_dispatch:
-
+  workflow_run:
+    workflows:
+      - [release-goreleaser]
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -77,54 +79,54 @@ jobs:
           path: staged-bundles/
           if-no-files-found: error
 
-  publish:
-    needs: [build_desktop]
+#   publish:
+#     needs: [build_desktop]
+#
+#     runs-on: ubuntu-22.04
+#
+#     steps:
+#       - uses: actions/checkout@main
+#
+#       - name: publish release
+#         uses: crabnebula-dev/cloud-release@v0
+#         with:
+#           command: release publish ${{ env.CN_APPLICATION }} --framework tauri
+#           api-key: ${{ secrets.CN_API_KEY }}
+#
+#   github_release:
+#     needs: [build_desktop]
+#
+#     runs-on: ubuntu-22.04
+#     permissions:
+#       contents: write
+#
+#     steps:
+#       - uses: actions/checkout@main
+#
+#       - name: Read app version
+#         id: version
+#         run: echo "value=$(jq -r .version src-tauri/tauri.conf.json)" >> "$GITHUB_OUTPUT"
+#
+#       - name: Download all bundles
+#         uses: actions/download-artifact@main
+#         with:
+#           pattern: bundles-*
+#           path: dist-bundles
+#           merge-multiple: true
+#
+#       - name: List staged artifacts
+#         run: ls -laR dist-bundles
 
-    runs-on: ubuntu-22.04
-
-    steps:
-      - uses: actions/checkout@main
-
-      - name: publish release
-        uses: crabnebula-dev/cloud-release@v0
-        with:
-          command: release publish ${{ env.CN_APPLICATION }} --framework tauri
-          api-key: ${{ secrets.CN_API_KEY }}
-
-  github_release:
-    needs: [build_desktop]
-
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: write
-
-    steps:
-      - uses: actions/checkout@main
-
-      - name: Read app version
-        id: version
-        run: echo "value=$(jq -r .version src-tauri/tauri.conf.json)" >> "$GITHUB_OUTPUT"
-
-      - name: Download all bundles
-        uses: actions/download-artifact@main
-        with:
-          pattern: bundles-*
-          path: dist-bundles
-          merge-multiple: true
-
-      - name: List staged artifacts
-        run: ls -laR dist-bundles
-
-      - name: Push to Releases
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: v${{ steps.version.outputs.value }}
-        run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist-bundles/* --clobber
-          else
-            gh release create "$TAG" dist-bundles/* \
-              --title "drawx $TAG" \
-              --target "$GITHUB_SHA"
-          fi
+      # - name: Push to Releases
+      #   shell: bash
+      #   env:
+      #     GH_TOKEN: ${{ github.token }}
+      #     TAG: v${{ steps.version.outputs.value }}
+      #   run: |
+      #     if gh release view "$TAG" >/dev/null 2>&1; then
+      #       gh release upload "$TAG" dist-bundles/* --clobber
+      #     else
+      #       gh release create "$TAG" dist-bundles/* \
+      #         --title "drawx $TAG" \
+      #         --target "$GITHUB_SHA"
+      #     fi
