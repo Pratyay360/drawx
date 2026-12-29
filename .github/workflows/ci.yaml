@@ -2,8 +2,8 @@ name: Tauri v2 Release Process
 on:
   workflow_dispatch:
   workflow_run:
-    workflows:
-      - [release-goreleaser]
+    workflows: ["release-goreleaser"]
+    types: completed
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
