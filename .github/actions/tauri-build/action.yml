@@ -40,8 +40,8 @@ runs:
         restore-keys: |
           bun-cache-${{ runner.os }}-${{ runner.arch }}-
           bun-cache-${{ runner.os }}-
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
     - name: cache cargo registry
       uses: actions/cache@main
       with:
@@ -52,8 +52,8 @@ runs:
         restore-keys: |
           cargo-registry-${{ runner.os }}-${{ runner.arch }}-
           cargo-registry-${{ runner.os }}-
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
 
     - name: prepare apt package cache
       if: runner.os == 'Linux'
@@ -66,13 +66,13 @@ runs:
       if: runner.os == 'Linux'
       uses: actions/cache@main
       with:
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         path: |
           /var/cache/apt/archives/*.deb
         key: apt-${{ runner.os }}-${{ hashFiles('.github/actions/tauri-build/action.yml') }}
         restore-keys: |
           apt-${{ runner.os }}-
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
 
     - name: install linux dependencies
       if: runner.os == 'Linux'
