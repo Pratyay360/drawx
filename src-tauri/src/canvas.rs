@@ -17,45 +17,39 @@ pub struct Canvas {
 }
 
 #[command]
-pub fn list_canvases(state: tauri::State<'_, DbState>) -> Result<Vec<Canvas>, String> {
-    let conn = state.conn.lock().map_err(|e| e.to_string())?;
-    let mut stmt = conn
-        .prepare("SELECT id, title, description, elements, app_state, created_at, updated_at FROM canvases ORDER BY updated_at DESC")
-        .map_err(|e| e.to_string())?;
+pub async fn list_canvases(state: tauri::State<'_, DbState>) -> Result<Vec<Canvas>, String> {
+    // List views only need metadata. Skip parsing every canvas's scene JSON.
+    state.with_reader(|conn| {
+        let mut stmt = conn
+            .prepare("SELECT id, title, description, created_at, updated_at FROM canvases ORDER BY updated_at DESC")
+            .map_err(|e| e.to_string())?;
 
-    let rows = stmt
-        .query_map([], |row| {
-            let id: String = row.get(0)?;
-            let title: String = row.get(1)?;
-            let description: Option<String> = row.get(2)?;
-            let elements_json: String = row.get(3)?;
-            let app_state_json: String = row.get(4)?;
-            let created_at: String = row.get(5)?;
-            let updated_at: String = row.get(6)?;
+        let rows = stmt
+            .query_map([], |row| {
+                let id: String = row.get(0)?;
+                let title: String = row.get(1)?;
+                let description: Option<String> = row.get(2)?;
+                let created_at: String = row.get(3)?;
+                let updated_at: String = row.get(4)?;
 
-            let elements: Vec<serde_json::Value> =
-                serde_json::from_str(&elements_json).unwrap_or_default();
-            let app_state: serde_json::Value =
-                serde_json::from_str(&app_state_json).unwrap_or_default();
-
-            Ok(Canvas {
-                id,
-                title,
-                description,
-                created_at,
-                updated_at,
-                elements,
-                app_state,
+                Ok(Canvas {
+                    id,
+                    title,
+                    description,
+                    created_at,
+                    updated_at,
+                    elements: Vec::new(),
+                    app_state: serde_json::json!({"viewBackgroundColor": "transparent"}),
+                })
             })
-        })
-        .map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())?;
 
-    let canvases: Vec<Canvas> = rows.filter_map(|r| r.ok()).collect();
-    Ok(canvases)
+        Ok(rows.filter_map(|r| r.ok()).collect())
+    })
 }
 
 #[command]
-pub fn create_canvas(state: tauri::State<'_, DbState>, title: String) -> Result<Canvas, String> {
+pub async fn create_canvas(state: tauri::State<'_, DbState>, title: String) -> Result<Canvas, String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     let now = now_iso();
     let id = generate_canvas_id();
@@ -78,7 +72,7 @@ pub fn create_canvas(state: tauri::State<'_, DbState>, title: String) -> Result<
 }
 
 #[command]
-pub fn delete_canvas(
+pub async fn delete_canvas(
     state: tauri::State<'_, DbState>,
     mcp_state: tauri::State<'_, crate::mcp::McpState>,
     id: String,
@@ -97,58 +91,61 @@ pub fn delete_canvas(
 }
 
 #[command]
-pub fn load_canvas(
+pub async fn load_canvas(
     state: tauri::State<'_, DbState>,
     mcp_state: tauri::State<'_, crate::mcp::McpState>,
     id: String,
 ) -> Result<Option<Canvas>, String> {
-    let conn = state.conn.lock().map_err(|e| e.to_string())?;
-    let result = conn.query_row(
-        "SELECT id, title, description, elements, app_state, created_at, updated_at FROM canvases WHERE id = ?1",
-        rusqlite::params![id],
-        |row| {
-            let id: String = row.get(0)?;
-            let title: String = row.get(1)?;
-            let description: Option<String> = row.get(2)?;
-            let elements_json: String = row.get(3)?;
-            let app_state_json: String = row.get(4)?;
-            let created_at: String = row.get(5)?;
-            let updated_at: String = row.get(6)?;
+    let result = state.with_reader(|conn| {
+        let result = conn.query_row(
+            "SELECT id, title, description, elements, app_state, created_at, updated_at FROM canvases WHERE id = ?1",
+            rusqlite::params![id],
+            |row| {
+                let id: String = row.get(0)?;
+                let title: String = row.get(1)?;
+                let description: Option<String> = row.get(2)?;
+                let elements_json: String = row.get(3)?;
+                let app_state_json: String = row.get(4)?;
+                let created_at: String = row.get(5)?;
+                let updated_at: String = row.get(6)?;
 
-            let elements: Vec<serde_json::Value> =
-                serde_json::from_str(&elements_json).unwrap_or_default();
-            let app_state: serde_json::Value =
-                serde_json::from_str(&app_state_json).unwrap_or_default();
+                let elements: Vec<serde_json::Value> =
+                    serde_json::from_str(&elements_json).unwrap_or_default();
+                let app_state: serde_json::Value =
+                    serde_json::from_str(&app_state_json).unwrap_or_default();
 
-            Ok(Canvas {
-                id,
-                title,
-                description,
-                created_at,
-                updated_at,
-                elements,
-                app_state,
-            })
-        },
-    );
+                Ok(Canvas {
+                    id,
+                    title,
+                    description,
+                    created_at,
+                    updated_at,
+                    elements,
+                    app_state,
+                })
+            },
+        );
 
-    match result {
-        Ok(canvas) => {
-            if let Ok(mut active) = mcp_state.active_canvas.lock() {
-                active.id = Some(canvas.id.clone());
-                active.title = Some(canvas.title.clone());
-                active.elements = canvas.elements.clone();
-                active.app_state = canvas.app_state.clone();
-            }
-            Ok(Some(canvas))
+        match result {
+            Ok(canvas) => Ok(Some(canvas)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e.to_string()),
         }
-        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
-        Err(e) => Err(e.to_string()),
+    })?;
+
+    if let Some(canvas) = &result {
+        if let Ok(mut active) = mcp_state.active_canvas.lock() {
+            active.id = Some(canvas.id.clone());
+            active.title = Some(canvas.title.clone());
+            active.elements = canvas.elements.clone();
+            active.app_state = canvas.app_state.clone();
+        }
     }
+    Ok(result)
 }
 
 #[command]
-pub fn save_canvas(
+pub async fn save_canvas(
     state: tauri::State<'_, DbState>,
     mcp_state: tauri::State<'_, crate::mcp::McpState>,
     id: String,
@@ -176,7 +173,7 @@ pub fn save_canvas(
 }
 
 #[command]
-pub fn update_canvas_title(
+pub async fn update_canvas_title(
     state: tauri::State<'_, DbState>,
     mcp_state: tauri::State<'_, crate::mcp::McpState>,
     id: String,

@@ -1,32 +1,68 @@
 # AGENTS.md
 
-Project specific guidance for AI coding agents.
+Project guidance for AI coding agents.
 
-[tauri](https://v2.tauri.app/llms.txt)
-[react](https://react.dev/llms.txt)
-[astyrisk ui](https://astryx.atmeta.com/llms.txt)
+## Project
 
-[sentry](https://sentry.io/llms.txt)
-[excalidraw](https://deepwiki.com/excalidraw/excalidraw)
-[tauri](https://v2.tauri.app/llms.txt)
+Drawx is an offline-first whiteboard and sketching app. It runs as a Tauri v2
+desktop app and as a web app. Canvases use Excalidraw. Data is stored locally
+in SQLite.
 
-[REACT](https://react.dev/llms.txt)
-[zustand](https://zustand.docs.pmnd.rs/llms.txt)
+## Stack
 
-[astyrisk-ui](https://astryx.atmeta.com/llms.txt)
+- Desktop shell: Tauri v2 (Rust) in `src-tauri/`
+- Frontend: React 19, TypeScript, Vite 8, `react-router-dom` in `src/`
+- State: Zustand stores in `src/stores/`
+- Data: SQLite with `rusqlite` on the Rust side; frontend calls it through
+  Tauri commands in `src/services/tauri.ts`
+- UI: Astryx design system (`@astryxdesign/*`), Tailwind CSS v4, StyleX
+- Monitoring: Sentry (frontend `@sentry/react`, Rust `sentry`)
+- Lint and format: Biome
 
-[tanstack](https://tanstack.com/llms.txt)
+## Layout
 
-[viteplus](https://viteplus.dev/llms.txt)
+- `src/` — frontend code
+  - `features/` — dashboard
+  - `canvas/` — editor, hooks, canvas state
+  - `components/` — shared UI components
+  - `services/` — Tauri calls, library storage, database
+  - `stores/` — Zustand stores
+  - `themes/` — theme definitions
+- `src-tauri/src/` — Rust backend (canvas, db, libraries, mcp, config)
+- `scripts/` — build helper scripts
+- `flatpak/` — Flatpak packaging files
 
-[sentry](https://sentry.io/llms.txt)
+## Commands
 
-[vite](https://vite.dev/llms.txt)
+Always use `bun`. Do not use npm, pnpm, or yarn.
 
-[drizzle kit](https://orm.drizzle.team/llms-full.txt)
+- Install: `bun install`
+- Dev server: `bun run dev`
+- Tauri dev: `bun run tauri dev`
+- Typecheck: `bun run typecheck`
+- Lint: `bun run lint`
+- Format: `bun run format`
+- Frontend build: `bun run build`
+- Tauri release build: `bun run tauri:build`
 
-[nitro](https://nitro.build/llms.txt)
+## Conventions
 
-[orpc](https://orpc.dev/llms-full.txt)
+- Biome format uses tabs and double quotes. Run `bun run format` before you
+  commit.
+- Import alias: `@/*` maps to `./src/*`. Package imports `#components/*`,
+  `#lib/*`, and `#hooks/*` also exist.
+- Keep Tauri commands in Rust and call them from `src/services/tauri.ts`.
+- Do not add a new library if an existing one does the job.
 
-prefer using bun over npm, pnpm , yarn
+## Documentation
+
+- Tauri v2: https://v2.tauri.app/llms.txt
+- React: https://react.dev/llms.txt
+- Vite: https://vite.dev/llms.txt
+- Zustand: https://zustand.docs.pmnd.rs/llms.txt
+- Sentry: https://sentry.io/llms.txt
+- Excalidraw: https://deepwiki.com/excalidraw/excalidraw
+- Astryx UI: use the installed CLI, not a web link:
+  - `bunx @astryxdesign/cli search "<topic>"`
+  - `bunx @astryxdesign/cli component --list`
+  - `bunx @astryxdesign/cli component <Name>`

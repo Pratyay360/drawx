@@ -87,21 +87,22 @@ pub fn migrate_legacy_saved_libraries(app: &tauri::AppHandle, conn: &rusqlite::C
 }
 
 #[tauri::command]
-pub fn get_saved_libraries(state: tauri::State<'_, DbState>) -> Result<Vec<SavedLibrary>, String> {
-    let conn = state.conn.lock().map_err(|e| e.to_string())?;
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT {LIBRARY_COLUMNS} FROM libraries ORDER BY updated DESC"
-        ))
-        .map_err(|e| e.to_string())?;
-    let rows = stmt
-        .query_map([], read_library_row)
-        .map_err(|e| e.to_string())?;
-    Ok(rows.filter_map(|r| r.ok()).collect())
+pub async fn get_saved_libraries(state: tauri::State<'_, DbState>) -> Result<Vec<SavedLibrary>, String> {
+    state.with_reader(|conn| {
+        let mut stmt = conn
+            .prepare(&format!(
+                "SELECT {LIBRARY_COLUMNS} FROM libraries ORDER BY updated DESC"
+            ))
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], read_library_row)
+            .map_err(|e| e.to_string())?;
+        Ok(rows.filter_map(|r| r.ok()).collect())
+    })
 }
 
 #[tauri::command]
-pub fn save_library(state: tauri::State<'_, DbState>, library: SavedLibrary) -> Result<(), String> {
+pub async fn save_library(state: tauri::State<'_, DbState>, library: SavedLibrary) -> Result<(), String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     conn.execute(
         "INSERT INTO libraries
@@ -135,7 +136,7 @@ pub fn save_library(state: tauri::State<'_, DbState>, library: SavedLibrary) -> 
 }
 
 #[tauri::command]
-pub fn save_library_content(
+pub async fn save_library_content(
     state: tauri::State<'_, DbState>,
     id: String,
     item_names: serde_json::Value,
@@ -157,7 +158,7 @@ pub fn save_library_content(
 }
 
 #[tauri::command]
-pub fn remove_saved_library(state: tauri::State<'_, DbState>, id: String) -> Result<(), String> {
+pub async fn remove_saved_library(state: tauri::State<'_, DbState>, id: String) -> Result<(), String> {
     let conn = state.conn.lock().map_err(|e| e.to_string())?;
     conn.execute("DELETE FROM libraries WHERE id = ?1", rusqlite::params![id])
         .map_err(|e| e.to_string())?;

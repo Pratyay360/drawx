@@ -8,7 +8,6 @@ mod paths;
 mod time;
 mod user_library;
 
-use std::sync::Mutex;
 use tauri::Manager;
 
 use db::{init_db, DbState};
@@ -43,7 +42,7 @@ pub fn run() {
     sentry::logger_info!("drawx app starting");
     sentry::metrics::counter("drawx.app_start", 1).capture();
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_persisted_scope::init())
         .plugin(tauri_plugin_upload::init())
         .plugin(
@@ -59,25 +58,26 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_log::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+
+    #[cfg(debug_assertions)]
+    let builder = builder.plugin(tauri_plugin_mcp_bridge::init());
+
+    builder
         .setup(|app| {
             let config_path = resolve_config_dir(app.handle()).join("db_config.json");
 
             let custom_path = if config_path.exists() {
                 let content = std::fs::read_to_string(&config_path).unwrap_or_default();
-                let config: db::DbConfig =
-                    serde_json::from_str(&content).unwrap_or(db::DbConfig(None));
-                config.0
+                let config: config::DbConfig = serde_json::from_str(&content)
+                    .unwrap_or(config::DbConfig { local_path: None });
+                config.local_path
             } else {
                 None
             };
 
             let (conn, db_path) = init_db(app.handle(), custom_path.as_deref());
-            app.manage(DbState {
-                conn: Mutex::new(conn),
-                db_path: Mutex::new(db_path.to_string_lossy().to_string()),
-            });
+            app.manage(DbState::new(conn, db_path));
 
             let mcp_state = mcp::McpState::new(app.handle().clone());
             let mcp_server_state = mcp_state.clone();
@@ -95,7 +95,6 @@ pub fn run() {
             canvas::load_canvas,
             canvas::save_canvas,
             canvas::update_canvas_title,
-            config::get_db_config,
             config::get_db_info,
             config::set_db_config,
             config::select_local_db_path,

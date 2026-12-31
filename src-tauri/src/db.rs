@@ -1,31 +1,39 @@
 use rusqlite::Connection;
-use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
 use crate::paths::{prepare_data_dir, resolve_config_dir};
 
 pub struct DbState {
     pub conn: Mutex<Connection>,
+    /// Read-only connection so SELECT queries do not wait behind writes.
+    pub read_conn: Mutex<Option<Connection>>,
     pub db_path: Mutex<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct DbConfig(pub Option<String>);
-
-impl Default for DbConfig {
-    fn default() -> Self {
-        Self(None)
+impl DbState {
+    pub fn new(conn: Connection, db_path: std::path::PathBuf) -> Self {
+        let read_conn = open_read_db_at(&db_path).ok();
+        Self {
+            conn: Mutex::new(conn),
+            read_conn: Mutex::new(read_conn),
+            db_path: Mutex::new(db_path.to_string_lossy().to_string()),
+        }
     }
-}
 
-impl DbConfig {}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-#[allow(dead_code)]
-pub struct DbInfo {
-    pub local_path: Option<String>,
-    pub current_path: String,
-    pub is_default: bool,
+    /// Run a read query on the read-only connection.
+    /// Falls back to the write connection when the read connection is missing.
+    pub fn with_reader<T>(
+        &self,
+        f: impl FnOnce(&Connection) -> Result<T, String>,
+    ) -> Result<T, String> {
+        if let Ok(guard) = self.read_conn.lock() {
+            if let Some(conn) = guard.as_ref() {
+                return f(conn);
+            }
+        }
+        let guard = self.conn.lock().map_err(|e| e.to_string())?;
+        f(&guard)
+    }
 }
 
 pub fn open_db_at(db_path: &std::path::Path) -> Result<Connection, String> {
@@ -38,6 +46,8 @@ pub fn open_db_at(db_path: &std::path::Path) -> Result<Connection, String> {
 
     conn.execute_batch(
         "PRAGMA journal_mode=WAL;
+         PRAGMA synchronous=NORMAL;
+         PRAGMA busy_timeout=5000;
          PRAGMA foreign_keys=ON;
          CREATE TABLE IF NOT EXISTS canvases (
              id TEXT PRIMARY KEY,
@@ -74,6 +84,15 @@ pub fn open_db_at(db_path: &std::path::Path) -> Result<Connection, String> {
     Ok(conn)
 }
 
+/// Open a read-only connection (query_only) with a busy timeout, for SELECTs.
+pub fn open_read_db_at(db_path: &std::path::Path) -> Result<Connection, String> {
+    let conn = Connection::open(db_path)
+        .map_err(|err| format!("could not open read connection: {err}"))?;
+    conn.execute_batch("PRAGMA query_only=ON; PRAGMA busy_timeout=5000;")
+        .map_err(|err| format!("could not configure read connection: {err}"))?;
+    Ok(conn)
+}
+
 pub fn open_custom_db(path: &str) -> Result<Connection, String> {
     let (tx, rx) = std::sync::mpsc::channel();
     let target = path.to_string();
@@ -95,14 +114,14 @@ pub fn clear_stale_db_config(app: &tauri::AppHandle) {
         Ok(content) => content,
         Err(_) => return,
     };
-    let mut config: DbConfig = match serde_json::from_str(&content) {
+    let mut config: crate::config::DbConfig = match serde_json::from_str(&content) {
         Ok(config) => config,
         Err(_) => return,
     };
-    if config.0.is_none() {
+    if config.local_path.is_none() {
         return;
     }
-    config.0 = None;
+    config.local_path = None;
     let _ = std::fs::write(
         &config_path,
         serde_json::to_string_pretty(&config).unwrap_or_else(|_| "{\"local_path\": null}".into()),

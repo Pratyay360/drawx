@@ -1,4 +1,4 @@
-pub(crate) use crate::db::{open_custom_db, open_db_at, DbState};
+pub(crate) use crate::db::{open_custom_db, open_db_at, open_read_db_at, DbState};
 use crate::libraries::migrate_legacy_saved_libraries;
 use crate::paths::{prepare_data_dir, resolve_config_dir};
 use serde::{Deserialize, Serialize};
@@ -47,20 +47,7 @@ pub fn get_db_info(
 }
 
 #[tauri::command]
-pub fn get_db_config(app: tauri::AppHandle) -> Result<DbConfig, String> {
-    let config_path = resolve_config_dir(&app).join("db_config.json");
-
-    if config_path.exists() {
-        let content = std::fs::read_to_string(&config_path).map_err(|e| e.to_string())?;
-        let config: DbConfig = serde_json::from_str(&content).map_err(|e| e.to_string())?;
-        Ok(config)
-    } else {
-        Ok(DbConfig { local_path: None })
-    }
-}
-
-#[tauri::command]
-pub fn set_db_config(
+pub async fn set_db_config(
     app: tauri::AppHandle,
     state: tauri::State<'_, DbState>,
     config: DbConfig,
@@ -90,11 +77,19 @@ pub fn set_db_config(
     std::fs::create_dir_all(&config_dir).map_err(|e| e.to_string())?;
 
     let config_path = config_dir.join("db_config.json");
-    let content = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+    let normalized = DbConfig {
+        local_path: custom_path.map(str::to_string),
+    };
+    let content = serde_json::to_string_pretty(&normalized).map_err(|e| e.to_string())?;
     std::fs::write(&config_path, content).map_err(|e| e.to_string())?;
 
+    let new_reader = open_read_db_at(&db_path).ok();
     let mut conn_guard = state.conn.lock().map_err(|e| e.to_string())?;
     *conn_guard = conn;
+    drop(conn_guard);
+    if let Ok(mut reader_guard) = state.read_conn.lock() {
+        *reader_guard = new_reader;
+    }
     let mut db_path_guard = state.db_path.lock().map_err(|e| e.to_string())?;
     *db_path_guard = db_path.to_string_lossy().to_string();
 
@@ -105,7 +100,7 @@ pub fn set_db_config(
     let is_default = custom_path.is_none() || *db_path_guard == default_path_str;
 
     Ok(DbInfo {
-        local_path: config.local_path,
+        local_path: normalized.local_path,
         current_path: db_path_guard.clone(),
         is_default,
     })

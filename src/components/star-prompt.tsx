@@ -11,61 +11,55 @@ const DISMISSED_KEY = "drawx-star-prompt-dismissed";
 const REPO_URL = "https://github.com/pratyay360/drawx";
 
 export function StarPrompt() {
-	const [isOpen, setIsOpen] = useState(
-		() => localStorage.getItem(DISMISSED_KEY) !== "true",
-	);
+  const [isOpen, setIsOpen] = useState(() => localStorage.getItem(DISMISSED_KEY) !== "true");
 
-	const handleDismiss = useCallback(() => {
-		try {
-			localStorage.setItem(DISMISSED_KEY, "true");
-		} catch {
-			// Ignore storage errors (e.g. private browsing).
-		}
-		setIsOpen(false);
-	}, []);
+  const handleDismiss = useCallback(() => {
+    try {
+      localStorage.setItem(DISMISSED_KEY, "true");
+    } catch {
+      // Ignore storage errors (e.g. private browsing).
+    }
+    setIsOpen(false);
+  }, []);
 
-	const handleStar = () => {
-		window.open(REPO_URL, "_blank");
-	};
+  const handleStar = () => {
+    window.open(REPO_URL, "_blank");
+  };
 
-	return (
-		<Dialog isOpen={isOpen} onOpenChange={setIsOpen} width={440} purpose="info">
-			<Layout
-				header={
-					<DialogHeader
-						title="Star Drawx on GitHub!"
-						startContent={<Icon icon={Star} size="sm" />}
-						onOpenChange={handleDismiss}
-					/>
-				}
-				content={
-					<LayoutContent padding={4}>
-						<HStack gap={2}>
-							<Text>
-								If you like Drawx, please consider starring the repo on GitHub —
-								it helps the project grow.
-							</Text>
-						</HStack>
-					</LayoutContent>
-				}
-				footer={
-					<LayoutFooter hasDivider padding={4}>
-						<HStack justify="end" gap={2}>
-							<Button
-								label="Not Now"
-								variant="secondary"
-								onClick={handleDismiss}
-							/>
-							<Button
-								label="Star on GitHub"
-								variant="primary"
-								icon={<Icon icon={Star} size="sm" />}
-								onClick={handleStar}
-							/>
-						</HStack>
-					</LayoutFooter>
-				}
-			/>
-		</Dialog>
-	);
+  return (
+    <Dialog isOpen={isOpen} onOpenChange={setIsOpen} width={440} purpose="info">
+      <Layout
+        header={
+          <DialogHeader
+            title="Star Drawx on GitHub!"
+            startContent={<Icon icon={Star} size="sm" />}
+            onOpenChange={handleDismiss}
+          />
+        }
+        content={
+          <LayoutContent padding={4}>
+            <HStack gap={2}>
+              <Text>
+                If you like Drawx, please consider starring the repo on GitHub — it helps the
+                project grow.
+              </Text>
+            </HStack>
+          </LayoutContent>
+        }
+        footer={
+          <LayoutFooter hasDivider padding={4}>
+            <HStack justify="end" gap={2}>
+              <Button label="Not Now" variant="secondary" onClick={handleDismiss} />
+              <Button
+                label="Star on GitHub"
+                variant="primary"
+                icon={<Icon icon={Star} size="sm" />}
+                onClick={handleStar}
+              />
+            </HStack>
+          </LayoutFooter>
+        }
+      />
+    </Dialog>
+  );
 }

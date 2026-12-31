@@ -114,10 +114,12 @@ fn handle_connection(mut stream: TcpStream, state: McpState) {
     let mut headers: HashMap<String, String> = HashMap::new();
     loop {
         let mut header_line = String::new();
-        if reader.read_line(&mut header_line).is_err()
-            || header_line == "\r\n"
-            || header_line == "\n"
-        {
+        // Ok(0) means the client closed the connection; stop reading headers.
+        match reader.read_line(&mut header_line) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {}
+        }
+        if header_line == "\r\n" || header_line == "\n" {
             break;
         }
         if let Some((k, v)) = header_line.split_once(':') {
@@ -867,68 +869,69 @@ fn list_canvases_from_db(state: &McpState) -> Vec<serde_json::Value> {
         Some(s) => s,
         None => return Vec::new(),
     };
-    let conn_guard = match db_state.conn.lock() {
-        Ok(c) => c,
-        Err(_) => return Vec::new(),
-    };
-    let mut stmt = match conn_guard.prepare(
-        "SELECT id, title, description, created_at, updated_at, elements FROM canvases ORDER BY updated_at DESC"
-    ) {
-        Ok(s) => s,
-        Err(_) => return Vec::new(),
-    };
-    let rows = stmt.query_map([], |row| {
-        let id: String = row.get(0)?;
-        let title: String = row.get(1)?;
-        let description: Option<String> = row.get(2)?;
-        let created_at: String = row.get(3)?;
-        let updated_at: String = row.get(4)?;
-        let elements_json: String = row.get(5)?;
-        let elements_count = serde_json::from_str::<Vec<serde_json::Value>>(&elements_json)
-            .map(|e| e.len())
-            .unwrap_or(0);
-        Ok(serde_json::json!({
-            "id": id,
-            "title": title,
-            "description": description,
-            "created_at": created_at,
-            "updated_at": updated_at,
-            "element_count": elements_count
-        }))
-    });
-    match rows {
-        Ok(mapped) => mapped.filter_map(|r| r.ok()).collect(),
-        Err(_) => Vec::new(),
-    }
+    db_state
+        .with_reader(|conn| {
+            let mut stmt = conn
+                .prepare("SELECT id, title, description, created_at, updated_at, elements FROM canvases ORDER BY updated_at DESC")
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map([], |row| {
+                    let id: String = row.get(0)?;
+                    let title: String = row.get(1)?;
+                    let description: Option<String> = row.get(2)?;
+                    let created_at: String = row.get(3)?;
+                    let updated_at: String = row.get(4)?;
+                    let elements_json: String = row.get(5)?;
+                    let elements_count = serde_json::from_str::<Vec<serde_json::Value>>(&elements_json)
+                        .map(|e| e.len())
+                        .unwrap_or(0);
+                    Ok(serde_json::json!({
+                        "id": id,
+                        "title": title,
+                        "description": description,
+                        "created_at": created_at,
+                        "updated_at": updated_at,
+                        "element_count": elements_count
+                    }))
+                })
+                .map_err(|e| e.to_string())?;
+            Ok(rows.filter_map(|r| r.ok()).collect())
+        })
+        .unwrap_or_default()
 }
 
 fn get_canvas_from_db(state: &McpState, id: &str) -> Option<crate::canvas::Canvas> {
     let db_state = state.app_handle.try_state::<DbState>()?;
-    let conn_guard = db_state.conn.lock().ok()?;
-    let mut stmt = conn_guard.prepare(
-        "SELECT id, title, description, elements, app_state, created_at, updated_at FROM canvases WHERE id = ?1"
-    ).ok()?;
-    stmt.query_row(rusqlite::params![id], |row| {
-        let id: String = row.get(0)?;
-        let title: String = row.get(1)?;
-        let description: Option<String> = row.get(2)?;
-        let elements_json: String = row.get(3)?;
-        let app_state_json: String = row.get(4)?;
-        let created_at: String = row.get(5)?;
-        let updated_at: String = row.get(6)?;
-        let elements = serde_json::from_str(&elements_json).unwrap_or_default();
-        let app_state = serde_json::from_str(&app_state_json).unwrap_or_default();
-        Ok(crate::canvas::Canvas {
-            id,
-            title,
-            description,
-            created_at,
-            updated_at,
-            elements,
-            app_state,
+    db_state
+        .with_reader(|conn| {
+            let mut stmt = conn
+                .prepare("SELECT id, title, description, elements, app_state, created_at, updated_at FROM canvases WHERE id = ?1")
+                .map_err(|e| e.to_string())?;
+            let canvas = stmt
+                .query_row(rusqlite::params![id], |row| {
+                    let id: String = row.get(0)?;
+                    let title: String = row.get(1)?;
+                    let description: Option<String> = row.get(2)?;
+                    let elements_json: String = row.get(3)?;
+                    let app_state_json: String = row.get(4)?;
+                    let created_at: String = row.get(5)?;
+                    let updated_at: String = row.get(6)?;
+                    let elements = serde_json::from_str(&elements_json).unwrap_or_default();
+                    let app_state = serde_json::from_str(&app_state_json).unwrap_or_default();
+                    Ok(crate::canvas::Canvas {
+                        id,
+                        title,
+                        description,
+                        created_at,
+                        updated_at,
+                        elements,
+                        app_state,
+                    })
+                })
+                .map_err(|e| e.to_string())?;
+            Ok(canvas)
         })
-    })
-    .ok()
+        .ok()
 }
 
 fn get_tool_definitions() -> Vec<serde_json::Value> {

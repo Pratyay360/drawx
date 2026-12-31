@@ -3,7 +3,6 @@ name: release-goreleaser
 on:
   workflow_dispatch:
 
-
 permissions:
   contents: write
   actions: write

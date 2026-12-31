@@ -8,6 +8,9 @@ lerna-debug.log*
 tailwindcss
 node_modules
 dist
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
 dist-bundles
 dist-ssr
 *.local
