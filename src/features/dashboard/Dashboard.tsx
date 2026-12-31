@@ -24,8 +24,12 @@ import {
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sidebar } from "../../components/sidebar.tsx";
-import { useDashboardStore, type ViewMode } from "../../stores/dashboard.ts";
+import { setThemeState } from "../../hooks/use-theme.ts";
 import { useWebMcpTools } from "../../hooks/use-webmcp.ts";
+import {
+	fetchLibraries,
+	searchLibraries,
+} from "../../services/library-catalog.ts";
 import {
 	createCanvas,
 	deleteCanvas,
@@ -34,8 +38,7 @@ import {
 	setMcpEnabled,
 	updateCanvasTitle,
 } from "../../services/tauri.ts";
-import { fetchLibraries, searchLibraries } from "../../services/library-catalog.ts";
-import { setThemeState } from "../../hooks/use-theme.ts";
+import { useDashboardStore, type ViewMode } from "../../stores/dashboard.ts";
 import { isThemeName } from "../../themes/index.ts";
 import { CanvasGrid } from "./components/CanvasGrid.tsx";
 import { CanvasTable } from "./components/CanvasTable.tsx";
@@ -151,11 +154,23 @@ export function Dashboard() {
 			name: "list_canvases",
 			description:
 				"List all saved canvases (drawings) in Drawx. Returns id, title, and last updated time. Use when the user asks what drawings exist or wants to find a canvas.",
-			inputSchema: { type: "object", properties: {}, additionalProperties: false },
-			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
+			inputSchema: {
+				type: "object",
+				properties: {},
+				additionalProperties: false,
+			},
+			annotations: {
+				readOnlyHint: true,
+				consequentialHint: false,
+				untrustedContentHint: true,
+			},
 			execute: async () => {
 				const all = await listCanvases();
-				return all.map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }));
+				return all.map((c) => ({
+					id: c.id,
+					title: c.title,
+					updatedAt: c.updatedAt,
+				}));
 			},
 		},
 		{
@@ -168,7 +183,11 @@ export function Dashboard() {
 				required: ["query"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: false },
+			annotations: {
+				readOnlyHint: true,
+				consequentialHint: false,
+				untrustedContentHint: false,
+			},
 			execute: async ({ query }) => {
 				const q = String(query ?? "").trim();
 				useDashboardStore.getState().setSearchQuery(q);
@@ -176,7 +195,11 @@ export function Dashboard() {
 				const filtered = all.filter((c) =>
 					c.title.toLowerCase().includes(q.toLowerCase()),
 				);
-				return filtered.map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }));
+				return filtered.map((c) => ({
+					id: c.id,
+					title: c.title,
+					updatedAt: c.updatedAt,
+				}));
 			},
 		},
 		{
@@ -189,7 +212,11 @@ export function Dashboard() {
 				required: ["title"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			annotations: {
+				readOnlyHint: false,
+				consequentialHint: false,
+				untrustedContentHint: false,
+			},
 			execute: async ({ title }) => {
 				const t = String(title ?? "").trim();
 				if (!t) throw new Error("title is required");
@@ -209,7 +236,11 @@ export function Dashboard() {
 				required: ["id"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: false },
+			annotations: {
+				readOnlyHint: true,
+				consequentialHint: false,
+				untrustedContentHint: false,
+			},
 			execute: async ({ id }) => {
 				const canvas = await loadCanvas(String(id));
 				if (!canvas) throw new Error(`Canvas ${id} not found`);
@@ -227,7 +258,11 @@ export function Dashboard() {
 				required: ["id"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: false, consequentialHint: true, untrustedContentHint: false },
+			annotations: {
+				readOnlyHint: false,
+				consequentialHint: true,
+				untrustedContentHint: false,
+			},
 			execute: async ({ id }) => {
 				await deleteCanvas(String(id));
 				useDashboardStore.getState().reload();
@@ -244,7 +279,11 @@ export function Dashboard() {
 				required: ["id", "title"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			annotations: {
+				readOnlyHint: false,
+				consequentialHint: false,
+				untrustedContentHint: false,
+			},
 			execute: async ({ id, title }) => {
 				const t = String(title ?? "").trim();
 				if (!t) throw new Error("title is required");
@@ -263,7 +302,11 @@ export function Dashboard() {
 				required: ["enabled"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			annotations: {
+				readOnlyHint: false,
+				consequentialHint: false,
+				untrustedContentHint: false,
+			},
 			execute: async ({ enabled }) => {
 				const status = await setMcpEnabled(Boolean(enabled));
 				if (!status) throw new Error("Failed to update MCP server state");
@@ -280,7 +323,11 @@ export function Dashboard() {
 				required: ["query"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
+			annotations: {
+				readOnlyHint: true,
+				consequentialHint: false,
+				untrustedContentHint: true,
+			},
 			execute: async ({ query }) => {
 				const libs = await fetchLibraries();
 				const filtered = searchLibraries(libs, String(query ?? ""));
@@ -307,7 +354,11 @@ export function Dashboard() {
 				required: ["theme"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			annotations: {
+				readOnlyHint: false,
+				consequentialHint: false,
+				untrustedContentHint: false,
+			},
 			execute: async ({ theme }) => {
 				if (!isThemeName(String(theme))) throw new Error("unknown theme");
 				setThemeState({ name: String(theme) as never });

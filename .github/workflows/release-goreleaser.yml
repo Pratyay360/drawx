@@ -1,13 +1,15 @@
 name: release-goreleaser
 
 on:
-  push:
   workflow_dispatch:
+
 
 permissions:
   contents: write
-
-cache-mode: none
+  actions: write
+  artifact-metadata: write
+  attestations: write
+  id-token: write
 
 jobs:
   build:

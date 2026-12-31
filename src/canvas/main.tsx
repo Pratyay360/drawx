@@ -9,18 +9,23 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Sidebar } from "../components/sidebar.tsx";
-import { useTheme } from "../hooks/use-theme.ts";
+import { setThemeState, useTheme } from "../hooks/use-theme.ts";
+import { useWebMcpTools } from "../hooks/use-webmcp.ts";
+import {
+	deleteCanvas,
+	listCanvases,
+	loadCanvas,
+	setMcpEnabled,
+	updateCanvasTitle,
+} from "../services/tauri.ts";
+import { useCanvasStore } from "../stores/canvas.ts";
+import { isThemeName } from "../themes/index.ts";
 import { CanvasHeaderContainer } from "./components/CanvasHeader.tsx";
 import { ExcalidrawEditor } from "./components/ExcalidrawEditor.tsx";
 import { useCanvasData } from "./hooks/useCanvasData.ts";
 import { useCanvasExports } from "./hooks/useCanvasExports.ts";
 import { useLibraryPersistence } from "./hooks/useLibraryPersistence.ts";
 import { useMcpSync } from "./hooks/useMcpSync.ts";
-import { useWebMcpTools } from "../hooks/use-webmcp.ts";
-import { useCanvasStore } from "../stores/canvas.ts";
-import { deleteCanvas, listCanvases, loadCanvas, setMcpEnabled, updateCanvasTitle } from "../services/tauri.ts";
-import { setThemeState } from "../hooks/use-theme.ts";
-import { isThemeName } from "../themes/index.ts";
 
 export function Canvas() {
 	const { id } = useParams<{ id: string }>();
@@ -58,10 +63,15 @@ export function Canvas() {
 				required: ["elements"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			annotations: {
+				readOnlyHint: false,
+				consequentialHint: false,
+				untrustedContentHint: false,
+			},
 			execute: async ({ elements }) => {
 				const incoming = Array.isArray(elements) ? elements : [];
-				if (incoming.length === 0) throw new Error("elements must be a non-empty array");
+				if (incoming.length === 0)
+					throw new Error("elements must be a non-empty array");
 				const store = useCanvasStore.getState();
 				const { elements: current } = store.getLatestScene();
 				store.applyExternalScene([...current, ...incoming]);
@@ -72,8 +82,16 @@ export function Canvas() {
 			name: "clear_canvas",
 			description:
 				"Clear all elements from the currently open canvas. Destructive. Use only when the user wants to empty the canvas.",
-			inputSchema: { type: "object", properties: {}, additionalProperties: false },
-			annotations: { readOnlyHint: false, consequentialHint: true, untrustedContentHint: false },
+			inputSchema: {
+				type: "object",
+				properties: {},
+				additionalProperties: false,
+			},
+			annotations: {
+				readOnlyHint: false,
+				consequentialHint: true,
+				untrustedContentHint: false,
+			},
 			execute: async () => {
 				useCanvasStore.getState().applyExternalScene([]);
 				return "Cleared the canvas.";
@@ -83,11 +101,23 @@ export function Canvas() {
 			name: "list_canvases",
 			description:
 				"List all saved canvases (drawings) in Drawx. Returns id, title, and last updated time.",
-			inputSchema: { type: "object", properties: {}, additionalProperties: false },
-			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
+			inputSchema: {
+				type: "object",
+				properties: {},
+				additionalProperties: false,
+			},
+			annotations: {
+				readOnlyHint: true,
+				consequentialHint: false,
+				untrustedContentHint: true,
+			},
 			execute: async () => {
 				const all = await listCanvases();
-				return all.map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }));
+				return all.map((c) => ({
+					id: c.id,
+					title: c.title,
+					updatedAt: c.updatedAt,
+				}));
 			},
 		});
 		tools.push({
@@ -100,7 +130,11 @@ export function Canvas() {
 				required: ["id"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: false },
+			annotations: {
+				readOnlyHint: true,
+				consequentialHint: false,
+				untrustedContentHint: false,
+			},
 			execute: async ({ id: canvasId }) => {
 				const canvas = await loadCanvas(String(canvasId));
 				if (!canvas) throw new Error(`Canvas ${canvasId} not found`);
@@ -119,7 +153,11 @@ export function Canvas() {
 					required: ["title"],
 					additionalProperties: false,
 				},
-				annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+				annotations: {
+					readOnlyHint: false,
+					consequentialHint: false,
+					untrustedContentHint: false,
+				},
 				execute: async ({ title }) => {
 					const t = String(title ?? "").trim();
 					if (!t) throw new Error("title is required");
@@ -132,8 +170,16 @@ export function Canvas() {
 				name: "delete_canvas",
 				description:
 					"Delete the currently open canvas. Permanent. Use only when the user clearly wants to remove this drawing.",
-				inputSchema: { type: "object", properties: {}, additionalProperties: false },
-				annotations: { readOnlyHint: false, consequentialHint: true, untrustedContentHint: false },
+				inputSchema: {
+					type: "object",
+					properties: {},
+					additionalProperties: false,
+				},
+				annotations: {
+					readOnlyHint: false,
+					consequentialHint: true,
+					untrustedContentHint: false,
+				},
 				execute: async () => {
 					await deleteCanvas(id);
 					navigate("/");
@@ -151,7 +197,11 @@ export function Canvas() {
 				required: ["enabled"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			annotations: {
+				readOnlyHint: false,
+				consequentialHint: false,
+				untrustedContentHint: false,
+			},
 			execute: async ({ enabled }) => {
 				const status = await setMcpEnabled(Boolean(enabled));
 				if (!status) throw new Error("Failed to update MCP server state");
@@ -160,7 +210,8 @@ export function Canvas() {
 		});
 		tools.push({
 			name: "set_theme",
-			description: "Change the app theme. Use when the user wants a different visual theme.",
+			description:
+				"Change the app theme. Use when the user wants a different visual theme.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -172,7 +223,11 @@ export function Canvas() {
 				required: ["theme"],
 				additionalProperties: false,
 			},
-			annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+			annotations: {
+				readOnlyHint: false,
+				consequentialHint: false,
+				untrustedContentHint: false,
+			},
 			execute: async ({ theme }) => {
 				if (!isThemeName(String(theme))) throw new Error("unknown theme");
 				setThemeState({ name: String(theme) as never });
