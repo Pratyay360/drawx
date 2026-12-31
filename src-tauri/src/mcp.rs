@@ -1040,8 +1040,6 @@ pub fn set_mcp_enabled(
         state.shutdown.store(true, Ordering::SeqCst);
     }
 
-    // Give the server thread a moment to reach the requested state so the
-    // returned status is accurate rather than racing the spawn/shutdown.
     let deadline = std::time::Instant::now() + Duration::from_millis(500);
     while std::time::Instant::now() < deadline {
         if state.running.load(Ordering::SeqCst) == enabled {

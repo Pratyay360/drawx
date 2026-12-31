@@ -2,11 +2,10 @@
 rust = "latest"
 cargo-make = "latest"
 rust-analyzer = "latest"
-node = "24"
+node = "latest"
 biome = "latest"
 "cargo:tauri-cli" = "latest"
 goreleaser = "latest"
-jactionlint = { version = "latest", workflow = "release.yaml" }
 sops = "latest"
 bun = "latest"
 sentry = "latest"
